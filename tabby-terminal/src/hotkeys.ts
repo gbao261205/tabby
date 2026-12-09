@@ -115,7 +115,11 @@ export class TerminalHotkeyProvider extends HotkeyProvider {
         },
         {
             id: 'toggle-send-delay',
-            name: this.translate.instant('Toggle character/line send delay'),
+            name: this.translate.instant('Toggle send delay (global setting)'),
+        },
+        {
+            id: 'send-text-file',
+            name: this.translate.instant('Send text file with the send delay'),
         },
         {
             id: 'switch-meta-option',

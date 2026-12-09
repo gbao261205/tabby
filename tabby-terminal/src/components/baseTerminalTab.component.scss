@@ -65,3 +65,36 @@
         padding-left: 90px;
     }
 }
+
+.send-job-panel {
+    position: absolute;
+    right: 20px;
+    bottom: 20px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    padding: 4px 4px 4px 14px;
+    border-radius: 6px;
+    background: var(--theme-bg-more-2, rgba(0, 0, 0, .85));
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .4);
+    font-size: 13px;
+
+    .send-job-bar {
+        width: 100px;
+        height: 4px;
+        margin: 0 8px 0 12px;
+        border-radius: 2px;
+        background: rgba(255, 255, 255, .15);
+        overflow: hidden;
+    }
+
+    .send-job-bar-fill {
+        height: 100%;
+        background: var(--bs-primary, #4c8ee6);
+        transition: width .2s;
+    }
+
+    .btn {
+        padding: 2px 8px;
+    }
+}

@@ -1,0 +1,152 @@
+.form-line(*ngIf='profileMode')
+    .header
+        .title(translate) Use global send delay settings
+        .description(translate) Turn off to set a send delay for this profile only
+    toggle(
+        [(ngModel)]='options.useGlobal',
+        (ngModelChange)='save()',
+    )
+
+ng-container(*ngIf='showSettings')
+    .form-line
+        .header
+            .title(translate) Send delay
+            .description(translate) Send pasted text line by line, like SecureCRT. Useful for network devices with small input buffers. Press Ctrl-C or the stop button to stop.
+        toggle(
+            [(ngModel)]='options.enabled',
+            (ngModelChange)='save()',
+        )
+
+    ng-container(*ngIf='options.enabled')
+        .form-line
+            .header
+                .title(translate) Preset
+                .description(translate) Fills in the settings below for a type of device
+            select.form-control(
+                [ngModel]='options.preset',
+                (ngModelChange)='applyPreset($event)',
+            )
+                option(value='custom', translate) Custom
+                option(*ngFor='let preset of presets', [value]='preset.id') {{preset.name}}
+
+        h4.mt-4(translate) Timing
+
+        .form-line
+            .header
+                .title(translate) Character delay (ms)
+                .description(translate) Wait time after each character
+            input.form-control(
+                type='number',
+                min='0',
+                [(ngModel)]='options.characterDelay',
+                (ngModelChange)='save()',
+            )
+
+        .form-line
+            .header
+                .title(translate) Line delay (ms)
+                .description(translate) Wait time after each line
+            input.form-control(
+                type='number',
+                min='0',
+                [(ngModel)]='options.lineDelay',
+                (ngModelChange)='save()',
+            )
+
+        .form-line
+            .header
+                .title(translate) After each line, wait for
+                .description(translate) The next line is only sent once the device is ready, so no delay has to be guessed
+            select.form-control(
+                [(ngModel)]='options.waitFor',
+                (ngModelChange)='save()',
+            )
+                option(*ngFor='let mode of waitModes', [value]='mode.key') {{mode.name|translate}}
+
+        .form-line(*ngIf='options.waitFor === "prompt"')
+            .header
+                .title(translate) Prompt pattern
+                .description
+                    span(translate) Regular expression matched against the last line of output, e.g. Switch(config)#
+                    .text-danger(*ngIf='promptPatternInvalid', translate) This is not a valid regular expression
+            input.form-control.font-monospace(
+                type='text',
+                [(ngModel)]='options.promptPattern',
+                (ngModelChange)='save()',
+            )
+
+        .form-line(*ngIf='options.waitFor !== "none"')
+            .header
+                .title(translate) Wait timeout (ms)
+                .description(translate) Send the next line anyway after this long. 0 waits forever.
+            input.form-control(
+                type='number',
+                min='0',
+                [(ngModel)]='options.waitTimeout',
+                (ngModelChange)='save()',
+            )
+
+        h4.mt-4(translate) Errors
+
+        .form-line
+            .header
+                .title(translate) Stop on errors
+                .description(translate) Pause and ask whether to go on when the device answers with an error. Works best when waiting for the prompt.
+            toggle(
+                [(ngModel)]='options.stopOnError',
+                (ngModelChange)='save()',
+            )
+
+        .form-line.align-items-start(*ngIf='options.stopOnError')
+            .header
+                .title(translate) Error patterns
+                .description
+                    span(translate) One regular expression per line, case-insensitive
+                    .text-danger(*ngFor='let pattern of invalidErrorPatterns')
+                        span(translate) Not a valid regular expression:
+                        code.ms-1 {{pattern}}
+            textarea.form-control.font-monospace(
+                rows='5',
+                wrap='off',
+                [(ngModel)]='options.errorPatterns',
+                (ngModelChange)='save()',
+            )
+
+        h4.mt-4(translate) Text
+
+        .form-line
+            .header
+                .title(translate) Remove indentation
+                .description(translate) Remove spaces and tabs at the start of each line
+            toggle(
+                [(ngModel)]='options.stripIndentation',
+                (ngModelChange)='save()',
+            )
+
+        .form-line
+            .header
+                .title(translate) Skip comment lines
+                .description(translate) Do not send lines that start with a comment prefix
+            toggle(
+                [(ngModel)]='options.skipComments',
+                (ngModelChange)='save()',
+            )
+
+        .form-line(*ngIf='options.skipComments')
+            .header
+                .title(translate) Comment prefixes
+                .description(translate) Separated by spaces
+            input.form-control.font-monospace(
+                type='text',
+                placeholder='! #',
+                [(ngModel)]='options.commentPrefixes',
+                (ngModelChange)='save()',
+            )
+
+        .form-line
+            .header
+                .title(translate) Skip empty lines
+            toggle(
+                [(ngModel)]='options.skipEmptyLines',
+                (ngModelChange)='save()',
+            )

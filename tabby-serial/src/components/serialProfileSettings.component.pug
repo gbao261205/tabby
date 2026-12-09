@@ -103,4 +103,9 @@ ul.nav-tabs(ngbNav, #nav='ngbNav')
         ng-template(ngbNavContent)
             input-processing-settings([options]='profile.options.input')
 
+    li(ngbNavItem)
+        a(ngbNavLink, translate) Send delay
+        ng-template(ngbNavContent)
+            send-delay-settings([options]='profile.sendDelay', [profileMode]='true')
+
 div([ngbNavOutlet]='nav')

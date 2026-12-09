@@ -30,6 +30,29 @@ export class ProfilesService {
         isTemplate: false,
         terminalColorScheme: null,
         behaviorOnSessionEnd: 'auto',
+        // Send delay for terminal profiles, see tabby-terminal/src/sendDelay.ts (keep in sync with SEND_DELAY_DEFAULTS)
+        sendDelay: {
+            useGlobal: true,
+            enabled: false,
+            preset: 'custom',
+            characterDelay: 0,
+            lineDelay: 0,
+            waitFor: 'none',
+            promptPattern: '[>#$%\\]]\\s*$',
+            waitTimeout: 3000,
+            stopOnError: false,
+            errorPatterns: [
+                '^\\s*% ?(Invalid|Incomplete|Ambiguous|Unknown|Unrecognized)',
+                '^\\s*Error:',
+                'syntax error',
+                'unknown command',
+                'bad command name',
+            ].join('\n'),
+            stripIndentation: false,
+            skipComments: false,
+            commentPrefixes: '! #',
+            skipEmptyLines: false,
+        },
     }
 
     constructor (

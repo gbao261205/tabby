@@ -3,7 +3,7 @@ import { Spinner } from 'cli-spinner'
 import colors from 'ansi-colors'
 import { NgZone, OnInit, OnDestroy, Injector, ViewChild, HostBinding, Input, ElementRef, InjectFlags, Component } from '@angular/core'
 import { trigger, transition, style, animate, AnimationTriggerMetadata } from '@angular/animations'
-import { AppService, ConfigService, BaseTabComponent, HostAppService, HotkeysService, NotificationsService, Platform, LogService, Logger, SplitTabComponent, SubscriptionContainer, MenuItemOptions, PlatformService, HostWindowService, ResettableTimeout, TranslateService, ThemesService, FullyDefined, CommandLocation, CommandService } from 'tabby-core'
+import { AppService, ConfigService, BaseTabComponent, HostAppService, HotkeysService, NotificationsService, Platform, LogService, Logger, SplitTabComponent, SubscriptionContainer, MenuItemOptions, PlatformService, HostWindowService, ResettableTimeout, TranslateService, ThemesService, FullyDefined, CommandLocation, CommandService, FileUpload } from 'tabby-core'
 
 import { BaseSession } from '../session'
 import { TerminalNotification } from '../middleware/oscProcessing'
@@ -21,6 +21,7 @@ import { TerminalDecorator } from './decorator'
 import { SearchPanelComponent } from '../components/searchPanel.component'
 import { MultifocusService } from '../services/multifocus.service'
 import { getTerminalBackgroundColor, normalizePasteLineEndings } from '../helpers'
+import { SendJob, SendDelayOptions, ProfileSendDelayOptions, normalizeSendDelayOptions, prepareTextForSending } from '../sendDelay'
 
 
 const INACTIVE_TAB_UNLOAD_DELAY = 1000 * 30
@@ -146,8 +147,10 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     private bellPlayer: HTMLAudioElement
     /** When the program last reported progress via OSC 9;4, which takes over from output-based detection */
     private progressReportedAt = 0
-    /** Lets a delayed paste (send delay) in progress be cancelled */
-    private delayedSendToken: { cancelled: boolean } | null = null
+    /** Text being sent line by line with the send delay, if any */
+    sendJob: SendJob|null = null
+    /** Send delay turned on or off for this tab from its toolbar, overriding the settings; null to follow them */
+    sendDelayTabOverride: boolean|null = null
     /** Shown OSC 99 notifications by ID */
     private closableNotifications = new Map<string, Notification>()
     private termContainerSubscriptions = new SubscriptionContainer()
@@ -464,7 +467,8 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             throw new Error('Frontend not ready')
         }
 
-        if (this.config.store.terminal.detectProgress && Date.now() - this.progressReportedAt > REPORTED_PROGRESS_TIMEOUT) {
+        // While text is being sent with the send delay, the tab's progress bar shows how far along it is
+        if (this.config.store.terminal.detectProgress && !this.sendJob && Date.now() - this.progressReportedAt > REPORTED_PROGRESS_TIMEOUT) {
             const percentageMatch = /(^|[^\d])(\d+(\.\d+)?)%([^\d]|$)/.exec(data)
             if (!this.alternateScreenActive && percentageMatch) {
                 const percentage = percentageMatch[3] ? parseFloat(percentageMatch[2]) : parseInt(percentageMatch[2])
@@ -520,74 +524,110 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             }
         }
 
-        const bracketed = this.config.store.terminal.bracketedPaste && !!this.frontend?.supportsBracketedPaste()
-        const characterDelay = Math.max(0, Number(this.config.store.terminal.characterSendDelay) || 0)
-        const lineDelay = Math.max(0, Number(this.config.store.terminal.lineSendDelay) || 0)
-
-        if (this.config.store.terminal.sendDelayEnabled && (characterDelay > 0 || lineDelay > 0)) {
-            await this.sendInputWithDelay(data, characterDelay, lineDelay, bracketed)
+        if (this.isSendDelayActive()) {
+            // Sent line by line as if typed, so no bracketed paste: the shell must run each line before the next is sent
+            await this.sendTextWithDelay(data)
             return
         }
 
-        if (bracketed) {
+        if (this.config.store.terminal.bracketedPaste && this.frontend?.supportsBracketedPaste()) {
             data = `\x1b[200~${data}\x1b[201~`
         }
         this.sendInput(data)
     }
 
-    /**
-     * Sends text slowly: waits `characterDelay` ms after every character
-     * and `lineDelay` ms after every line break (like SecureCRT's send delay).
-     * A new paste, Ctrl-C or closing the tab stops it.
-     */
-    async sendInputWithDelay (data: string, characterDelay: number, lineDelay: number, bracketed = false): Promise<void> {
-        this.cancelDelayedSend()
-        const token = { cancelled: false }
-        this.delayedSendToken = token
-        const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
-
-        if (bracketed) {
-            this.sendInput('\x1b[200~')
+    /** Send delay settings for this tab: the profile's own if it has them, the global ones otherwise */
+    getSendDelayOptions (): SendDelayOptions {
+        // Profiles of plugins that do not use the terminal profile defaults may lack it
+        const profileOptions = this.profile.sendDelay as Partial<ProfileSendDelayOptions>|undefined
+        const useProfile = profileOptions?.useGlobal === false
+        const options = normalizeSendDelayOptions(useProfile ? profileOptions : this.config.store.terminal.sendDelay)
+        if (this.sendDelayTabOverride !== null) {
+            options.enabled = this.sendDelayTabOverride
         }
+        return options
+    }
+
+    isSendDelayActive (): boolean {
+        return this.getSendDelayOptions().enabled
+    }
+
+    /** Turns the send delay on or off for this tab only (not saved) */
+    toggleSendDelayForTab (): void {
+        const enabled = !this.isSendDelayActive()
+        this.sendDelayTabOverride = enabled
+        this.notifications.notice(this.translate.instant(
+            enabled ? 'Send delay enabled for this tab' : 'Send delay disabled for this tab',
+        ))
+    }
+
+    /**
+     * Sends text line by line using the send delay settings
+     * (delays, waiting for the prompt or echo, stopping on errors, text options).
+     * A new send, Ctrl-C, the stop button or closing the tab stops it.
+     */
+    async sendTextWithDelay (text: string, options?: SendDelayOptions): Promise<void> {
+        options ??= this.getSendDelayOptions()
+        this.cancelDelayedSend()
+
+        const prepared = prepareTextForSending(text, options)
+        if (!prepared.lines.length) {
+            return
+        }
+
+        const job = new SendJob(prepared, options, {
+            send: data => this.sendInput(data),
+            output$: this.output$,
+            onError: async (lineNumber, line, error) => {
+                const result = (await this.platform.showMessageBox({
+                    type: 'warning',
+                    message: this.translate.instant('Error after line {lineNumber} of {total}', { lineNumber, total: prepared.lines.length }),
+                    detail: `${line}\n\n${error}`,
+                    buttons: [
+                        this.translate.instant('Continue'),
+                        this.translate.instant('Stop'),
+                    ],
+                    defaultId: 1,
+                    cancelId: 1,
+                })).response
+                return result === 0 ? 'continue' : 'stop'
+            },
+        })
+        this.sendJob = job
+        const updateProgress = () => {
+            if (this.sendJob === job) {
+                this.setProgress(job.percent, null)
+            }
+        }
+        const progressSubscription = job.changed$.subscribe(updateProgress)
+        updateProgress()
         try {
-            // Split after each line break, keeping the line break with its line
-            const lines = data.match(/[^\r]*\r|[^\r]+/g) ?? []
-            for (const line of lines) {
-                if (characterDelay > 0) {
-                    // Array.from splits by code point, so emoji and CJK characters stay whole
-                    for (const char of Array.from(line)) {
-                        if (token.cancelled) {
-                            return
-                        }
-                        this.sendInput(char)
-                        await sleep(characterDelay)
-                    }
-                } else {
-                    if (token.cancelled) {
-                        return
-                    }
-                    this.sendInput(line)
-                }
-                if (lineDelay > 0 && line.endsWith('\r')) {
-                    await sleep(lineDelay)
-                }
-            }
+            await job.run()
         } finally {
-            if (bracketed && this.session?.open) {
-                this.sendInput('\x1b[201~')
-            }
-            if (this.delayedSendToken === token) {
-                this.delayedSendToken = null
+            progressSubscription.unsubscribe()
+            if (this.sendJob === job) {
+                this.sendJob = null
+                this.setProgress(null)
             }
         }
     }
 
-    /** Stops a delayed paste in progress, if any */
-    cancelDelayedSend (): void {
-        if (this.delayedSendToken) {
-            this.delayedSendToken.cancelled = true
-            this.delayedSendToken = null
+    /** Picks a text file and sends it with the send delay settings (applied even when the delay is turned off) */
+    async sendTextFile (): Promise<void> {
+        const uploads = await this.platform.startUpload({ multiple: false })
+        const upload = uploads[0] as FileUpload|undefined
+        if (!upload) {
+            return
         }
+        const text = await upload.readAll()
+            .then(data => new TextDecoder('utf-8').decode(data))
+            .finally(() => upload.close())
+        await this.sendTextWithDelay(text, { ...this.getSendDelayOptions(), enabled: true })
+    }
+
+    /** Stops a delayed send in progress, if any */
+    cancelDelayedSend (): void {
+        this.sendJob?.cancel()
     }
 
     /**

@@ -1,11 +1,14 @@
 import { ConfigProvider, Platform } from 'tabby-core'
 import { DefaultColorSchemes } from './colorSchemes'
+import { SEND_DELAY_DEFAULTS } from './sendDelay'
 
 /** @hidden */
 export class TerminalConfigProvider extends ConfigProvider {
     defaults = {
         hotkeys: {
             'copy-current-path': [],
+            'toggle-send-delay': [],
+            'send-text-file': [],
             'debug-save-state': ['Ctrl-Shift-Alt-1'],
             'debug-load-state': ['Ctrl-Shift-Alt-2'],
             'debug-copy-state': ['Ctrl-Shift-Alt-3'],
@@ -67,9 +70,7 @@ export class TerminalConfigProvider extends ConfigProvider {
             paletteHarmonious: false,
             replaceNewlinesWithSpacesOnPaste: false,
             trimWhitespaceOnPaste: true,
-            sendDelayEnabled: false,
-            characterSendDelay: 0,
-            lineSendDelay: 0,
+            sendDelay: { ...SEND_DELAY_DEFAULTS },
         },
     }
 

@@ -12,6 +12,15 @@
 
     ng-content
 
+    button.btn.btn-sm.btn-link.send-delay-toggle(
+        (click)='tab.toggleSendDelayForTab()',
+        [class.active]='tab.isSendDelayActive()',
+        [title]='"Turn the send delay on or off for this tab" | translate'
+    )
+        i.fas.fa-hourglass-half
+        span(*ngIf='tab.isSendDelayActive()', translate) Delay: on
+        span(*ngIf='!tab.isSendDelayActive()', translate) Delay: off
+
     button.btn.btn-sm.btn-link(
         *ngIf='tab.enableToolbar',
         (click)='tab.togglePinToolbar()',

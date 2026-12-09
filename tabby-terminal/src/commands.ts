@@ -195,6 +195,35 @@ export class TerminalCommandProvider extends CommandProvider {
                 run: async () => tab.forEachFocusedTerminalPane(t => t.paste()),
             })
 
+            commands.push({
+                id: 'terminal:send-delay-for-tab',
+                label: this.translate.instant('Send delay'),
+                locations: [CommandLocation.TabBodyMenu],
+                group: 'terminal:send-delay',
+                weight: 2,
+                checked: tab.isSendDelayActive(),
+                run: async () => tab.toggleSendDelayForTab(),
+            })
+            commands.push({
+                id: 'terminal:send-text-file',
+                label: this.translate.instant('Send text file…'),
+                locations: [CommandLocation.TabBodyMenu],
+                group: 'terminal:send-delay',
+                weight: 2.1,
+                hotkey: 'send-text-file',
+                run: async () => tab.sendTextFile(),
+            })
+            if (tab.sendJob) {
+                commands.push({
+                    id: 'terminal:stop-sending',
+                    label: this.translate.instant('Stop sending'),
+                    locations: [CommandLocation.TabBodyMenu],
+                    group: 'terminal:send-delay',
+                    weight: 2.2,
+                    run: async () => tab.cancelDelayedSend(),
+                })
+            }
+
             const actions: [string, string, () => any][] = [
                 ['search', this.translate.instant('Search'), () => tab.showSearch()],
                 ['select-all', this.translate.instant('Select all'), () => tab.frontend?.selectAll()],
@@ -216,9 +245,9 @@ export class TerminalCommandProvider extends CommandProvider {
                         altIsMeta ? 'Option key now sends Meta' : 'Option key now sends its normal character',
                     ))
                 }],
-                ['toggle-send-delay', this.translate.instant('Toggle character/line send delay'), () => {
-                    const enabled = !this.config.store.terminal.sendDelayEnabled
-                    this.config.store.terminal.sendDelayEnabled = enabled
+                ['toggle-send-delay', this.translate.instant('Toggle send delay (global setting)'), () => {
+                    const enabled = !this.config.store.terminal.sendDelay.enabled
+                    this.config.store.terminal.sendDelay.enabled = enabled
                     this.config.save()
                     this.notifications.notice(this.translate.instant(
                         enabled ? 'Send delay enabled' : 'Send delay disabled',

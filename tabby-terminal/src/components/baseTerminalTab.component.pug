@@ -16,3 +16,23 @@ button.btn.btn-sm.btn-link.toolbar-pin-button(
     (mouseleave)='hideToolbar()'
 )
     i.fas.fa-wrench
+
+.send-job-panel(*ngIf='sendJob')
+    i.fas.fa-paper-plane.me-2
+    span.send-job-label(
+        translate='Sending line {current} of {total}',
+        [translateParams]='{current: sendJob.current, total: sendJob.total}'
+    )
+    span.ms-2.text-warning(*ngIf='sendJob.paused', translate) Paused
+    .send-job-bar
+        .send-job-bar-fill([style.width.%]='sendJob.percent')
+    button.btn.btn-sm.btn-link(
+        (click)='sendJob.togglePause()',
+        [title]='(sendJob.paused ? "Resume" : "Pause") | translate'
+    )
+        i.fas([class.fa-pause]='!sendJob.paused', [class.fa-play]='sendJob.paused')
+    button.btn.btn-sm.btn-link(
+        (click)='cancelDelayedSend()',
+        [title]='"Stop" | translate'
+    )
+        i.fas.fa-stop

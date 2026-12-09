@@ -26,3 +26,16 @@
     cursor: move;
     opacity: .3;
 }
+
+.send-delay-toggle {
+    opacity: .6;
+
+    &.active {
+        opacity: 1;
+        color: var(--bs-warning, #f0ad4e);
+    }
+
+    i {
+        margin-right: 5px;
+    }
+}

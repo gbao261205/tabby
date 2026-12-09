@@ -3,6 +3,7 @@ import { Spinner } from 'cli-spinner'
 import colors from 'ansi-colors'
 import { NgZone, OnInit, OnDestroy, Injector, ViewChild, HostBinding, Input, ElementRef, InjectFlags, Component } from '@angular/core'
 import { trigger, transition, style, animate, AnimationTriggerMetadata } from '@angular/animations'
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
 import { AppService, ConfigService, BaseTabComponent, HostAppService, HotkeysService, NotificationsService, Platform, LogService, Logger, SplitTabComponent, SubscriptionContainer, MenuItemOptions, PlatformService, HostWindowService, ResettableTimeout, TranslateService, ThemesService, FullyDefined, CommandLocation, CommandService, FileUpload } from 'tabby-core'
 
 import { BaseSession } from '../session'
@@ -21,6 +22,7 @@ import { TerminalDecorator } from './decorator'
 import { SearchPanelComponent } from '../components/searchPanel.component'
 import { MultifocusService } from '../services/multifocus.service'
 import { getTerminalBackgroundColor, normalizePasteLineEndings } from '../helpers'
+import { SendErrorModalComponent } from '../components/sendErrorModal.component'
 import { SendJob, SendDelayOptions, ProfileSendDelayOptions, normalizeSendDelayOptions, prepareTextForSending } from '../sendDelay'
 
 
@@ -578,19 +580,11 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         const job = new SendJob(prepared, options, {
             send: data => this.sendInput(data),
             output$: this.output$,
-            onError: async (lineNumber, line, error) => {
-                const result = (await this.platform.showMessageBox({
-                    type: 'warning',
-                    message: this.translate.instant('Error after line {lineNumber} of {total}', { lineNumber, total: prepared.lines.length }),
-                    detail: `${line}\n\n${error}`,
-                    buttons: [
-                        this.translate.instant('Continue'),
-                        this.translate.instant('Stop'),
-                    ],
-                    defaultId: 1,
-                    cancelId: 1,
-                })).response
-                return result === 0 ? 'continue' : 'stop'
+            onError: async info => {
+                const modal = this.injector.get(NgbModal).open(SendErrorModalComponent, { backdrop: 'static', size: 'lg' })
+                modal.componentInstance.info = info
+                // Closing it any other way (Escape) stops
+                return modal.result.catch(() => 'stop' as const)
             },
         })
         this.sendJob = job

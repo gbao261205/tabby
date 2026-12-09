@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 import { Subject } from 'rxjs'
 import {
     SendJob, SEND_DELAY_DEFAULTS, SendDelayOptions, prepareTextForSending, applySendDelayPreset,
-    normalizeSendDelayOptions, stripAnsi, lastOutputLine, findError, compileErrorPatterns,
+    normalizeSendDelayOptions, matchesSendDelayPreset, stripAnsi, lastOutputLine, findError, compileErrorPatterns, formatOutputForDisplay, SendErrorInfo,
 } from '../src/sendDelay.ts'
 
 const textOptions = { stripIndentation: false, skipComments: false, commentPrefixes: '! #', skipEmptyLines: false }
@@ -46,12 +46,21 @@ describe('helpers', () => {
         assert.equal(findError('all good\r\nR1#', patterns), null)
     })
 
+    it('formats output for display', () => {
+        assert.equal(formatOutputForDisplay('\r\n\x1b[31mR1#\x1b[0mfoo  \r\nbar\r\n\r\n'), 'R1#foo\nbar')
+        assert.equal(formatOutputForDisplay('50%\r100%\r\ndone'), '100%\ndone')
+        assert.equal(formatOutputForDisplay('1\n2\n3\n4', 2), '3\n4')
+    })
+
     it('applies presets and normalizes options', () => {
         const options = { ...SEND_DELAY_DEFAULTS }
         applySendDelayPreset(options, 'cisco')
         assert.equal(options.preset, 'cisco')
         assert.equal(options.waitFor, 'prompt')
         assert.equal(options.commentPrefixes, '!')
+        assert.equal(matchesSendDelayPreset(options), true)
+        options.lineDelay = 999
+        assert.equal(matchesSendDelayPreset(options), false)
         const normalized = normalizeSendDelayOptions({ characterDelay: -5 as any, lineDelay: '20' as any, waitFor: 'bogus' as any })
         assert.equal(normalized.characterDelay, 0)
         assert.equal(normalized.lineDelay, 20)
@@ -177,17 +186,23 @@ describe('SendJob', () => {
 
     it('stops on error when told to', async () => {
         const device = fakeDevice(1, command => command === 'bad' ? '% Invalid input detected at \'^\' marker.' : '')
-        const errors: [number, string, string][] = []
+        const errors: SendErrorInfo[] = []
         const job = new SendJob(prepareTextForSending('good\nbad\nnever\n', textOptions), options({ waitFor: 'prompt', stopOnError: true }), {
             send: device.send,
             output$: device.output,
-            onError: async (n, line, error) => {
-                errors.push([n, line, error])
+            onError: async info => {
+                errors.push(info)
                 return 'stop'
             },
         })
         await job.run()
-        assert.deepEqual(errors, [[2, 'bad', '% Invalid input detected at \'^\' marker.']])
+        assert.equal(errors.length, 1)
+        assert.equal(errors[0].lineNumber, 2)
+        assert.equal(errors[0].total, 3)
+        assert.equal(errors[0].line, 'bad')
+        assert.equal(errors[0].error, '% Invalid input detected at \'^\' marker.')
+        // The prompt the line was typed after, its echo and the answer, so a ^ marker lines up
+        assert.equal(errors[0].output, 'R1(config)#bad\n% Invalid input detected at \'^\' marker.\nR1(config)#')
         assert.equal(device.typed(), 'good\rbad\r')
         assert.equal(job.state, 'cancelled')
     })

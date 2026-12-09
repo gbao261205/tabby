@@ -66,35 +66,64 @@
     }
 }
 
-.send-job-panel {
-    position: absolute;
-    right: 20px;
-    bottom: 20px;
-    z-index: 5;
+// Takes its own row under the terminal rather than covering the last lines of output
+.send-status-bar {
+    position: relative;
+    flex: none;
     display: flex;
     align-items: center;
-    padding: 4px 4px 4px 14px;
-    border-radius: 6px;
-    background: var(--theme-bg-more-2, rgba(0, 0, 0, .85));
-    box-shadow: 0 2px 10px rgba(0, 0, 0, .4);
-    font-size: 13px;
+    height: 30px;
+    padding: 0 6px 0 14px;
+    font-size: 12px;
+    background: var(--theme-bg-more-2, rgba(0, 0, 0, .3));
+    border-top: 1px solid rgba(255, 255, 255, .06);
+    overflow: hidden;
+    white-space: nowrap;
 
-    .send-job-bar {
-        width: 100px;
-        height: 4px;
-        margin: 0 8px 0 12px;
-        border-radius: 2px;
-        background: rgba(255, 255, 255, .15);
-        overflow: hidden;
-    }
-
-    .send-job-bar-fill {
-        height: 100%;
+    .send-status-progress {
+        position: absolute;
+        left: 0;
+        top: -1px;
+        height: 2px;
         background: var(--bs-primary, #4c8ee6);
         transition: width .2s;
     }
 
-    .btn {
-        padding: 2px 8px;
+    &.paused .send-status-progress {
+        background: var(--bs-warning, #f0ad4e);
+    }
+
+    .send-status-count {
+        flex: none;
+        font-weight: 600;
+    }
+
+    &.paused .send-status-count {
+        color: var(--bs-warning, #f0ad4e);
+    }
+
+    .send-status-line {
+        flex: auto;
+        min-width: 0;
+        margin: 0 16px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-family: var(--bs-font-monospace, monospace);
+        opacity: .6;
+    }
+
+    .send-status-action {
+        flex: none;
+        padding: 2px 10px;
+        font-size: 12px;
+        font-weight: 600;
+        text-decoration: none;
+        color: inherit;
+        opacity: .85;
+
+        &:hover {
+            opacity: 1;
+            color: var(--bs-primary, #4c8ee6);
+        }
     }
 }

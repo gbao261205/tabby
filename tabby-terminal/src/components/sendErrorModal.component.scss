@@ -1,0 +1,37 @@
+.send-error-label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    opacity: 0.6;
+    margin-bottom: 6px;
+}
+
+.send-error-block {
+    font-family: var(--bs-font-monospace, monospace);
+    font-size: 0.85rem;
+    line-height: 1.45;
+    padding: 10px 12px;
+    margin-bottom: 18px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.3);
+    overflow-x: auto;
+    max-height: 260px;
+}
+
+.send-error-block:last-child {
+    margin-bottom: 0;
+}
+
+.send-error-row {
+    white-space: pre;
+    min-height: 1.45em;
+}
+
+.send-error-line {
+    color: var(--bs-danger, #e05561);
+    font-weight: bold;
+}
+
+.modal-footer {
+    gap: 8px;
+}

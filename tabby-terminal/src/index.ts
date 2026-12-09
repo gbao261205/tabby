@@ -20,6 +20,7 @@ import { TerminalToolbarComponent } from './components/terminalToolbar.component
 import { ColorSchemeSelectorComponent } from './components/colorSchemeSelector.component'
 import { InputProcessingSettingsComponent } from './components/inputProcessingSettings.component'
 import { SendDelaySettingsComponent } from './components/sendDelaySettings.component'
+import { SendErrorModalComponent } from './components/sendErrorModal.component'
 import { ColorSchemeSettingsForModeComponent } from './components/colorSchemeSettingsForMode.component'
 
 import { TerminalDecorator } from './api/decorator'
@@ -75,6 +76,7 @@ import { DefaultColorSchemes } from './colorSchemes'
         TerminalToolbarComponent,
         InputProcessingSettingsComponent,
         SendDelaySettingsComponent,
+        SendErrorModalComponent,
         ColorSchemeSettingsForModeComponent,
     ],
     exports: [

@@ -8,28 +8,36 @@
     )
 
 ng-container(*ngIf='showSettings')
-    .form-line
-        .header
-            .title(translate) Send delay
-            .description(translate) Send pasted text line by line, like SecureCRT. Useful for network devices with small input buffers. Press Ctrl-C or the stop button to stop.
+    .sd-header([class.sd-header-profile]='profileMode')
+        .sd-header-text
+            h3(*ngIf='!profileMode', translate) Send delay
+            .sd-header-title(*ngIf='profileMode', translate) Send delay
+            .sd-header-description(translate) Send pasted text line by line, like SecureCRT. Ctrl-C stops a send in progress.
         toggle(
             [(ngModel)]='options.enabled',
             (ngModelChange)='save()',
         )
 
-    ng-container(*ngIf='options.enabled')
-        .form-line
+    .sd-body(*ngIf='options.enabled')
+        .form-line.sd-preset-line([class.sd-stacked]='profileMode')
             .header
                 .title(translate) Preset
-                .description(translate) Fills in the settings below for a type of device
-            select.form-control(
-                [ngModel]='options.preset',
-                (ngModelChange)='applyPreset($event)',
-            )
-                option(value='custom', translate) Custom
-                option(*ngFor='let preset of presets', [value]='preset.id') {{preset.name}}
+                .description {{selectedPresetName|translate}}
+            .btn-group
+                ng-container(*ngFor='let preset of presetChoices')
+                    input.btn-check(
+                        type='radio',
+                        [name]='"send-delay-preset-" + instanceID',
+                        [id]='"send-delay-preset-" + instanceID + "-" + preset.id',
+                        [checked]='options.preset === preset.id',
+                        (change)='applyPreset(preset.id)'
+                    )
+                    label.btn.btn-secondary(
+                        [attr.for]='"send-delay-preset-" + instanceID + "-" + preset.id',
+                        [title]='preset.name|translate'
+                    ) {{preset.shortName|translate}}
 
-        h4.mt-4(translate) Timing
+        .sd-group-title(translate) Timing
 
         .form-line
             .header
@@ -86,7 +94,7 @@ ng-container(*ngIf='showSettings')
                 (ngModelChange)='save()',
             )
 
-        h4.mt-4(translate) Errors
+        .sd-group-title(translate) Errors
 
         .form-line
             .header
@@ -112,7 +120,7 @@ ng-container(*ngIf='showSettings')
                 (ngModelChange)='save()',
             )
 
-        h4.mt-4(translate) Text
+        .sd-group-title(translate) Text
 
         .form-line
             .header

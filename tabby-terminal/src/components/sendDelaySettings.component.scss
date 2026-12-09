@@ -1,0 +1,56 @@
+.sd-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 12px;
+
+    h3 {
+        margin: 0 0 4px;
+    }
+
+    .sd-header-title {
+        font-weight: 600;
+        margin-bottom: 2px;
+    }
+
+    .sd-header-description {
+        font-size: 0.85rem;
+        opacity: 0.6;
+    }
+
+    toggle {
+        flex: none;
+    }
+}
+
+.sd-header-profile {
+    margin-top: 16px;
+}
+
+// The settings that only apply once the send delay is on, indented under its switch
+.sd-body {
+    margin-left: 6px;
+    padding-left: 20px;
+    border-left: 2px solid rgba(128, 128, 128, 0.2);
+}
+
+.sd-group-title {
+    margin: 26px 0 4px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    opacity: 0.5;
+}
+
+.btn-group {
+    flex: none;
+}
+
+// In the narrower profile editor the preset buttons go under their label
+.sd-preset-line.sd-stacked {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+}

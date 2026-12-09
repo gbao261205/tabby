@@ -1,0 +1,23 @@
+.modal-header
+    div
+        h4.m-0(translate) The device reported an error
+        .text-muted.mt-1(
+            translate='Line {lineNumber} of {total}. Sending is paused.',
+            [translateParams]='{lineNumber: info.lineNumber, total: info.total}'
+        )
+
+.modal-body
+    .send-error-label(translate) Command
+    .send-error-block
+        .send-error-row {{info.line}}
+
+    .send-error-label(translate) Device output
+    .send-error-block
+        .send-error-row(
+            *ngFor='let line of outputLines',
+            [class.send-error-line]='line.isError'
+        ) {{line.text}}
+
+.modal-footer
+    button.btn.btn-secondary((click)='close("continue")', translate) Continue
+    button.btn.btn-primary((click)='close("stop")', autofocus, translate) Stop

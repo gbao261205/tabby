@@ -65,6 +65,8 @@ export const SEND_DELAY_DEFAULTS: SendDelayOptions = {
 
 export interface SendDelayPreset {
     id: string
+    /** For buttons */
+    shortName: string
     name: string
     options: Partial<SendDelayOptions>
 }
@@ -72,6 +74,7 @@ export interface SendDelayPreset {
 export const SEND_DELAY_PRESETS: SendDelayPreset[] = [
     {
         id: 'cisco',
+        shortName: 'Cisco',
         name: 'Cisco IOS / IOS-XE / NX-OS',
         options: {
             characterDelay: 0,
@@ -86,6 +89,7 @@ export const SEND_DELAY_PRESETS: SendDelayPreset[] = [
     },
     {
         id: 'juniper',
+        shortName: 'Juniper',
         name: 'Juniper Junos',
         options: {
             characterDelay: 0,
@@ -100,6 +104,7 @@ export const SEND_DELAY_PRESETS: SendDelayPreset[] = [
     },
     {
         id: 'huawei',
+        shortName: 'Huawei',
         name: 'Huawei VRP / H3C Comware',
         options: {
             characterDelay: 0,
@@ -114,6 +119,7 @@ export const SEND_DELAY_PRESETS: SendDelayPreset[] = [
     },
     {
         id: 'mikrotik',
+        shortName: 'MikroTik',
         name: 'MikroTik RouterOS',
         options: {
             characterDelay: 0,
@@ -128,6 +134,7 @@ export const SEND_DELAY_PRESETS: SendDelayPreset[] = [
     },
     {
         id: 'linux',
+        shortName: 'Linux',
         name: 'Linux / Unix shell',
         options: {
             characterDelay: 0,
@@ -140,6 +147,18 @@ export const SEND_DELAY_PRESETS: SendDelayPreset[] = [
         },
     },
 ]
+
+/** Whether `options` still has all the values of the preset it names */
+export function matchesSendDelayPreset (options: SendDelayOptions): boolean {
+    const preset = SEND_DELAY_PRESETS.find(x => x.id === options.preset)
+    if (!preset) {
+        return true
+    }
+    return Object.entries(preset.options).every(([key, value]) => {
+        const current = options[key]
+        return typeof value === 'number' ? Number(current) === value : current === value
+    })
+}
 
 /** Copies a preset's values into `options` (in place) */
 export function applySendDelayPreset (options: SendDelayOptions, presetID: string): void {
@@ -248,7 +267,36 @@ export function findError (output: string, patterns: RegExp[]): string|null {
     return null
 }
 
+/** Plain text for showing output to a person: no escape sequences, \n line breaks, at most `maxLines` (the last ones) */
+export function formatOutputForDisplay (output: string, maxLines = 15): string {
+    const lines = stripAnsi(output)
+        .replace(/\r\n/g, '\n')
+        // A lone \r returns to the start of the line; keep what was written last
+        .split('\n')
+        .map(line => line.split('\r').filter(x => x.length).pop() ?? '')
+        .map(line => line.replace(/\s+$/, ''))
+    while (lines.length && !lines[lines.length - 1]) {
+        lines.pop()
+    }
+    while (lines.length && !lines[0]) {
+        lines.shift()
+    }
+    return lines.slice(-maxLines).join('\n')
+}
+
 export type SendErrorDecision = 'continue' | 'stop'
+
+export interface SendErrorInfo {
+    /** From 1 */
+    lineNumber: number
+    total: number
+    /** The line as sent */
+    line: string
+    /** The output line that matched an error pattern */
+    error: string
+    /** The prompt, the echo of the line and the device's answer, as plain text */
+    output: string
+}
 
 export interface SendJobHost {
     /** Sends data to the session */
@@ -256,7 +304,7 @@ export interface SendJobHost {
     /** Session output */
     output$: Observable<string>
     /** Called when an error is detected; the job waits for the answer */
-    onError: (lineNumber: number, line: string, error: string) => Promise<SendErrorDecision>
+    onError: (info: SendErrorInfo) => Promise<SendErrorDecision>
     /** Defaults to setTimeout; replaceable in tests */
     sleep?: (ms: number) => Promise<void>
 }
@@ -279,6 +327,8 @@ export class SendJob {
     get cancelled (): boolean { return this.state === 'cancelled' }
     /** Number (from 1) of the line being sent */
     get current (): number { return Math.min(this.sent + 1, this.total) }
+    /** Text of the line being sent */
+    get currentLine (): string { return this.prepared.lines[Math.min(this.sent, this.total - 1)] ?? '' }
     get percent (): number { return this.total ? Math.round(this.sent / this.total * 100) : 100 }
 
     private changed = new Subject<void>()
@@ -287,6 +337,10 @@ export class SendJob {
     private lineOutput = ''
     /** Output since Enter was sent for the current line */
     private afterEnterOutput = ''
+    /** Recent output, to find the prompt the current line was typed after */
+    private outputTail = ''
+    /** The prompt the current line was typed after */
+    private promptBefore = ''
     private outputChanged = new Subject<void>()
     private sleep: (ms: number) => Promise<void>
     private promptPattern: RegExp|null
@@ -340,6 +394,7 @@ export class SendJob {
             // Only the output for the current line is needed; cap it in case a command prints a lot
             this.lineOutput = (this.lineOutput + data).slice(-50000)
             this.afterEnterOutput = (this.afterEnterOutput + data).slice(-50000)
+            this.outputTail = (this.outputTail + data).slice(-4000)
             this.outputChanged.next()
         })
         try {
@@ -351,6 +406,7 @@ export class SendJob {
                 const isLast = i === this.prepared.lines.length - 1
                 const submit = !isLast || this.prepared.submitLastLine
 
+                this.promptBefore = lastOutputLine(this.outputTail)
                 this.lineOutput = ''
                 if (!await this.sendLine(line)) {
                     return
@@ -363,15 +419,18 @@ export class SendJob {
                     }
                 }
 
-                this.sent = i + 1
-                this.changed.next()
-
                 if (submit && this.errorPatterns.length) {
                     const error = findError(this.afterEnterOutput, this.errorPatterns)
                     if (error !== null) {
                         this.lastError = error
                         this.pause()
-                        const decision = await this.host.onError(i + 1, line, error)
+                        const decision = await this.host.onError({
+                            lineNumber: i + 1,
+                            total: this.total,
+                            line,
+                            error,
+                            output: formatOutputForDisplay(this.promptBefore + this.lineOutput),
+                        })
                         if (decision === 'stop') {
                             this.cancel()
                             return
@@ -379,6 +438,10 @@ export class SendJob {
                         this.resume()
                     }
                 }
+
+                // Counted only now, so that while asking about an error the line in question is the current one
+                this.sent = i + 1
+                this.changed.next()
             }
             this.state = 'finished'
             this.changed.next()

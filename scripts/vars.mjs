@@ -16,7 +16,8 @@ function describeVersion () {
     }
     let v
     try {
-        v = childProcess.execSync('git describe --tags', { encoding:'utf-8', stdio: ['ignore', 'pipe', 'ignore'] })
+        // only version tags, not e.g. the linux-latest release tag
+        v = childProcess.execSync("git describe --tags --match 'v[0-9]*'", { encoding:'utf-8', stdio: ['ignore', 'pipe', 'ignore'] })
     } catch {
         // No tags (e.g. a shallow clone of a fork): fall back to a fixed version
         console.warn('git describe --tags failed, using version 1.0.0-custom (set TABBY_VERSION to override)')
@@ -25,7 +26,11 @@ function describeVersion () {
     v = v.substring(1).trim()
     v = v.replace('-', '-c')
     if (v.includes('-c')) {
-        v = semver.inc(v, 'prepatch').replace('-0', `-nightly.${process.env.REV ?? 0}`)
+        v = semver.inc(v, 'prepatch')?.replace('-0', `-nightly.${process.env.REV ?? 0}`) ?? v
+    }
+    if (!semver.valid(v)) {
+        console.warn(`Unusable version "${v}" from git describe, using 1.0.0-custom`)
+        return '1.0.0-custom'
     }
     return v
 }

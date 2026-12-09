@@ -67,6 +67,9 @@ export class TerminalConfigProvider extends ConfigProvider {
             paletteHarmonious: false,
             replaceNewlinesWithSpacesOnPaste: false,
             trimWhitespaceOnPaste: true,
+            sendDelayEnabled: false,
+            characterSendDelay: 0,
+            lineSendDelay: 0,
         },
     }
 

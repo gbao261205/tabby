@@ -216,6 +216,14 @@ export class TerminalCommandProvider extends CommandProvider {
                         altIsMeta ? 'Option key now sends Meta' : 'Option key now sends its normal character',
                     ))
                 }],
+                ['toggle-send-delay', this.translate.instant('Toggle character/line send delay'), () => {
+                    const enabled = !this.config.store.terminal.sendDelayEnabled
+                    this.config.store.terminal.sendDelayEnabled = enabled
+                    this.config.save()
+                    this.notifications.notice(this.translate.instant(
+                        enabled ? 'Send delay enabled' : 'Send delay disabled',
+                    ))
+                }],
             ]
             for (const [hotkey, label, run] of actions) {
                 commands.push({ id: `terminal:${hotkey}`, label, locations: [], hotkey, run: async () => run() })

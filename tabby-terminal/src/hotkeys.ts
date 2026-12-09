@@ -114,6 +114,10 @@ export class TerminalHotkeyProvider extends HotkeyProvider {
             name: this.translate.instant('Disconnect current tab (Serial/Telnet/SSH)'),
         },
         {
+            id: 'toggle-send-delay',
+            name: this.translate.instant('Toggle character/line send delay'),
+        },
+        {
             id: 'switch-meta-option',
             name: this.translate.instant('Toggle the Option key between Meta and normal (macOS)'),
         },

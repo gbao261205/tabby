@@ -146,6 +146,8 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     private bellPlayer: HTMLAudioElement
     /** When the program last reported progress via OSC 9;4, which takes over from output-based detection */
     private progressReportedAt = 0
+    /** Lets a delayed paste (send delay) in progress be cancelled */
+    private delayedSendToken: { cancelled: boolean } | null = null
     /** Shown OSC 99 notifications by ID */
     private closableNotifications = new Map<string, Notification>()
     private termContainerSubscriptions = new SubscriptionContainer()
@@ -236,6 +238,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             }
             switch (hotkey) {
                 case 'ctrl-c':
+                    this.forEachFocusedTerminalPane(tab => tab.cancelDelayedSend())
                     if (this.frontend?.getSelection()) {
                         this.frontend.copySelection()
                         this.frontend.clearSelection()
@@ -421,6 +424,10 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         }
 
         this.input$.subscribe(data => {
+            if (data.includes(0x03)) {
+                // Ctrl-C typed by the user stops a delayed paste
+                this.cancelDelayedSend()
+            }
             this.recentInputs += data
             this.recentInputs = this.recentInputs.substring(this.recentInputs.length - 32)
         })
@@ -513,10 +520,74 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             }
         }
 
-        if (this.config.store.terminal.bracketedPaste && this.frontend?.supportsBracketedPaste()) {
+        const bracketed = this.config.store.terminal.bracketedPaste && !!this.frontend?.supportsBracketedPaste()
+        const characterDelay = Math.max(0, Number(this.config.store.terminal.characterSendDelay) || 0)
+        const lineDelay = Math.max(0, Number(this.config.store.terminal.lineSendDelay) || 0)
+
+        if (this.config.store.terminal.sendDelayEnabled && (characterDelay > 0 || lineDelay > 0)) {
+            await this.sendInputWithDelay(data, characterDelay, lineDelay, bracketed)
+            return
+        }
+
+        if (bracketed) {
             data = `\x1b[200~${data}\x1b[201~`
         }
         this.sendInput(data)
+    }
+
+    /**
+     * Sends text slowly: waits `characterDelay` ms after every character
+     * and `lineDelay` ms after every line break (like SecureCRT's send delay).
+     * A new paste, Ctrl-C or closing the tab stops it.
+     */
+    async sendInputWithDelay (data: string, characterDelay: number, lineDelay: number, bracketed = false): Promise<void> {
+        this.cancelDelayedSend()
+        const token = { cancelled: false }
+        this.delayedSendToken = token
+        const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
+
+        if (bracketed) {
+            this.sendInput('\x1b[200~')
+        }
+        try {
+            // Split after each line break, keeping the line break with its line
+            const lines = data.match(/[^\r]*\r|[^\r]+/g) ?? []
+            for (const line of lines) {
+                if (characterDelay > 0) {
+                    // Array.from splits by code point, so emoji and CJK characters stay whole
+                    for (const char of Array.from(line)) {
+                        if (token.cancelled) {
+                            return
+                        }
+                        this.sendInput(char)
+                        await sleep(characterDelay)
+                    }
+                } else {
+                    if (token.cancelled) {
+                        return
+                    }
+                    this.sendInput(line)
+                }
+                if (lineDelay > 0 && line.endsWith('\r')) {
+                    await sleep(lineDelay)
+                }
+            }
+        } finally {
+            if (bracketed && this.session?.open) {
+                this.sendInput('\x1b[201~')
+            }
+            if (this.delayedSendToken === token) {
+                this.delayedSendToken = null
+            }
+        }
+    }
+
+    /** Stops a delayed paste in progress, if any */
+    cancelDelayedSend (): void {
+        if (this.delayedSendToken) {
+            this.delayedSendToken.cancelled = true
+            this.delayedSendToken = null
+        }
     }
 
     /**
@@ -577,6 +648,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     }
 
     async destroy (): Promise<void> {
+        this.cancelDelayedSend()
         this.frontend?.detach(this.content.nativeElement)
         this.frontend?.destroy()
         this.frontend = undefined

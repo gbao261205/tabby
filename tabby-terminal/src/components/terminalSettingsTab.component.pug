@@ -180,6 +180,38 @@ div.mt-4
             (ngModelChange)='config.save()',
         )
 
+    .form-line
+        .header
+            .title(translate) Send delay
+            .description(translate) Slow down pasted text, like SecureCRT's character and line send delay. Useful for network devices with small input buffers. Press Ctrl-C to stop a paste in progress.
+        toggle(
+            [(ngModel)]='config.store.terminal.sendDelayEnabled',
+            (ngModelChange)='config.save()',
+        )
+
+    ng-container(*ngIf='config.store.terminal.sendDelayEnabled')
+        .form-line
+            .header
+                .title(translate) Character send delay (ms)
+                .description(translate) Wait time after each character
+            input.form-control(
+                type='number',
+                min='0',
+                [(ngModel)]='config.store.terminal.characterSendDelay',
+                (ngModelChange)='config.save()',
+            )
+
+        .form-line
+            .header
+                .title(translate) Line send delay (ms)
+                .description(translate) Wait time after each line
+            input.form-control(
+                type='number',
+                min='0',
+                [(ngModel)]='config.store.terminal.lineSendDelay',
+                (ngModelChange)='config.save()',
+            )
+
 div.mt-4
     h3(translate) Sound
 

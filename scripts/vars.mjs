@@ -10,13 +10,27 @@ const __dirname = url.fileURLToPath(new URL('.', import.meta.url))
 
 const electronInfo = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../node_modules/electron/package.json')))
 
-export let version = childProcess.execSync('git describe --tags', { encoding:'utf-8' })
-version = version.substring(1).trim()
-version = version.replace('-', '-c')
-
-if (version.includes('-c')) {
-    version = semver.inc(version, 'prepatch').replace('-0', `-nightly.${process.env.REV ?? 0}`)
+function describeVersion () {
+    if (process.env.TABBY_VERSION) {
+        return process.env.TABBY_VERSION
+    }
+    let v
+    try {
+        v = childProcess.execSync('git describe --tags', { encoding:'utf-8', stdio: ['ignore', 'pipe', 'ignore'] })
+    } catch {
+        // No tags (e.g. a shallow clone of a fork): fall back to a fixed version
+        console.warn('git describe --tags failed, using version 1.0.0-custom (set TABBY_VERSION to override)')
+        return '1.0.0-custom'
+    }
+    v = v.substring(1).trim()
+    v = v.replace('-', '-c')
+    if (v.includes('-c')) {
+        v = semver.inc(v, 'prepatch').replace('-0', `-nightly.${process.env.REV ?? 0}`)
+    }
+    return v
 }
+
+export const version = describeVersion()
 
 export const builtinPlugins = [
     'tabby-core',

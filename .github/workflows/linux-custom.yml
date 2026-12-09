@@ -1,0 +1,114 @@
+name: Linux build (custom)
+
+# Builds Linux packages of this fork and publishes them to the
+# "linux-latest" release, which scripts/setup-linux.sh downloads from.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - claude/send-delay
+      - master
+
+permissions:
+  contents: write
+
+concurrency:
+  group: linux-custom
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.repository != 'Eugeny/tabby'
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            os: ubuntu-24.04
+          - arch: arm64
+            os: ubuntu-24.04-arm
+      fail-fast: false
+    runs-on: ${{ matrix.os }}
+    env:
+      ARCH: ${{ matrix.arch }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch upstream tags (for the version number)
+        run: git fetch --tags https://github.com/Eugeny/tabby || true
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1-dev libsecret-1-dev libarchive-tools rpm
+          sudo gem install fpm
+          npm i -g yarn
+
+      - name: Install dependencies
+        run: yarn --network-timeout 1000000
+
+      - name: Unit tests
+        run: yarn run test:unit
+
+      - name: Build
+        run: yarn run build
+
+      - name: Prepackage plugins
+        run: node scripts/prepackage-plugins.mjs
+
+      - name: Build packages
+        run: node scripts/build-linux.mjs
+        env:
+          TABBY_LINUX_TARGETS: deb,rpm,pacman,appimage,tar.gz
+          USE_HARD_LINKS: false
+          USE_SYSTEM_FPM: true
+
+      - name: Collect packages
+        run: |
+          mkdir out
+          for ext in deb rpm pacman AppImage tar.gz; do
+            f=$(ls dist/*.$ext | head -n1)
+            cp "$f" "out/tabby-linux-$ARCH.$ext"
+          done
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tabby-linux-${{ matrix.arch }}
+          path: out
+
+  release:
+    needs: build
+    # publish whatever architectures built, even if one of them failed
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
+      - name: Publish to the linux-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls out/* >/dev/null || { echo "no packages were built"; exit 1; }
+          gh release delete linux-latest --yes --cleanup-tag || true
+          gh release create linux-latest out/* \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Linux build (latest)" \
+            --notes "Built from ${GITHUB_REF_NAME} at ${GITHUB_SHA}.
+
+          Quick install:
+          curl -fsSL https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_REF_NAME}/scripts/setup-linux.sh | bash -s download"

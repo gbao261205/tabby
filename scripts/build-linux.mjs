@@ -9,7 +9,10 @@ process.env.ARCH = (process.env.ARCH || process.arch) === 'arm' ? 'armv7l' : pro
 
 builder({
     dir: true,
-    linux: ['deb', 'tar.gz', 'rpm', 'pacman', 'appimage'],
+    // TABBY_LINUX_TARGETS=deb,appimage builds only those formats
+    linux: process.env.TABBY_LINUX_TARGETS
+        ? process.env.TABBY_LINUX_TARGETS.split(',').map(x => x.trim()).filter(x => x)
+        : ['deb', 'tar.gz', 'rpm', 'pacman', 'appimage'],
     armv7l: process.env.ARCH === 'armv7l',
     arm64: process.env.ARCH === 'arm64',
     config: {

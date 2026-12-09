@@ -239,7 +239,11 @@ export class XTermFrontend extends Frontend {
             this.hotkeysService.pushKeyEvent(name, event)
 
             let ret = true
-            if (this.hotkeysService.matchActiveHotkey(true) !== null) {
+            // A complete match has to cancel the event too: a single-keystroke hotkey
+            // pressed with nothing else in the keystroke buffer is not a partial match,
+            // and Ctrl-Shift-V then also ran the browser's own paste, pasting twice
+            // (and bypassing send delay).
+            if (this.hotkeysService.matchActiveHotkey(true) !== null || this.hotkeysService.matchActiveHotkey() !== null) {
                 event.stopPropagation()
                 event.preventDefault()
                 ret = false

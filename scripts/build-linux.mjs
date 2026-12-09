@@ -26,7 +26,7 @@ builder({
                 provider: 'github',
                 channel: `latest-${process.env.ARCH}`,
             },
-        ] : undefined,
+        ] : null, // no app-update.yml, so unofficial builds are not auto-updated to upstream releases
     },
     publish: (process.env.KEYGEN_TOKEN && isTag) ? 'always' : 'never',
 }).catch(e => {

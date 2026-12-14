@@ -5,6 +5,47 @@ export function isTabbyURL (arg: string): boolean {
     return arg.toLowerCase().startsWith('tabby://')
 }
 
+export function isSSHURL (arg: string): boolean {
+    return arg.toLowerCase().startsWith('ssh://')
+}
+
+/** URLs Tabby opens when passed on the command line (tabby://, ssh://) */
+export function isHandledURL (arg: string): boolean {
+    return isTabbyURL(arg) || isSSHURL(arg)
+}
+
+/**
+ * ssh://[user[;params]@]host[:port][/] (RFC draft-ietf-secsh-scp-sftp-ssh-uri),
+ * as launched by web portals such as PAM / password vault "Start SSH session" buttons.
+ * Opens an SSH quick connect tab.
+ */
+export function parseSSHURL (url: string): any {
+    try {
+        const parsed = new URL(url.trim())
+        if (parsed.protocol.toLowerCase() !== 'ssh:' || !parsed.hostname) {
+            console.error('Not an ssh:// URL with a host:', url)
+            return null
+        }
+        // ;fingerprint=... connection parameters are not supported
+        const user = decodeURIComponent(parsed.username).split(';')[0]
+        let host = decodeURIComponent(parsed.hostname)
+        if (host.includes(':') && !host.startsWith('[')) {
+            host = `[${host}]`
+        }
+        const port = parsed.port || '22'
+        const query = `${user ? `${user}@` : ''}${host}:${port}`
+        console.log(`URL Handler - parsed ssh URL to quick connect query: ${query}`)
+        return {
+            _: ['quickConnect'],
+            providerId: 'ssh',
+            query,
+        }
+    } catch (e) {
+        console.error('Failed to parse ssh:// URL:', e)
+        return null
+    }
+}
+
 export function parseTabbyURL (url: string, cwd: string = process.cwd()): any {
     try {
         if (!isTabbyURL(url)) {
@@ -59,4 +100,8 @@ export function parseTabbyURL (url: string, cwd: string = process.cwd()): any {
         console.error('Failed to parse tabby:// URL:', e)
         return null
     }
+}
+
+export function parseHandledURL (url: string, cwd: string = process.cwd()): any {
+    return isSSHURL(url) ? parseSSHURL(url) : parseTabbyURL(url, cwd)
 }

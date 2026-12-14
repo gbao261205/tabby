@@ -79,6 +79,12 @@
                             .description(translate) Allows quickly opening a terminal in the selected folder
                         toggle([ngModel]='isShellIntegrationInstalled', (ngModelChange)='toggleShellIntegration()')
 
+                    .form-line(*ngIf='platform.isSSHURLHandlerSupported()')
+                        .header
+                            .title(translate) Open ssh:// links in Tabby
+                            .description(translate) "Start SSH session" buttons in web portals (PAM, password vaults) open a new SSH tab here
+                        toggle([ngModel]='isSSHURLHandlerInstalled', (ngModelChange)='toggleSSHURLHandler()')
+
                     .form-line(*ngIf='hostApp.platform !== Platform.Web')
                         .header
                             .title(translate) Enable analytics

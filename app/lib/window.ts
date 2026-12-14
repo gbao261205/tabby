@@ -10,7 +10,7 @@ import { compare as compareVersions } from 'compare-versions'
 
 import type { Application } from './app'
 import { parseArgs } from './cli'
-import { parseTabbyURL, isTabbyURL } from './urlHandler'
+import { parseHandledURL, isHandledURL } from './urlHandler'
 import { isWindowsBuild } from './windows'
 
 
@@ -297,9 +297,9 @@ export class Window {
     }
 
     passCliArguments (argv: string[], cwd: string, secondInstance: boolean): void {
-        const urlArg = argv.find(arg => isTabbyURL(arg))
+        const urlArg = argv.find(arg => isHandledURL(arg))
         if (urlArg) {
-            this.send('cli', parseTabbyURL(urlArg, cwd), cwd, secondInstance)
+            this.send('cli', parseHandledURL(urlArg, cwd), cwd, secondInstance)
         } else {
             this.send('cli', parseArgs(argv, cwd), cwd, secondInstance)
         }

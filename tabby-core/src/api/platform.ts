@@ -258,6 +258,19 @@ export abstract class PlatformService {
         throw new Error('Not implemented')
     }
 
+    /** Whether Tabby can be made the system handler for ssh:// links */
+    isSSHURLHandlerSupported (): boolean {
+        return false
+    }
+
+    async isSSHURLHandlerInstalled (): Promise<boolean> {
+        return false
+    }
+
+    async setSSHURLHandlerInstalled (installed: boolean): Promise<void> {
+        throw new Error('Not implemented')
+    }
+
     openPath (path: string): void {
         throw new Error('Not implemented')
     }

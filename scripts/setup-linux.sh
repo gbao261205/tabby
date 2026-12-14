@@ -10,6 +10,7 @@
 # Options:
 #   --format deb|rpm|pacman|appimage   package format (default: picked from your distro)
 #   --skip-deps                        do not install system packages
+#   --no-ssh-handler                   do not make Tabby open ssh:// links
 #   --repo owner/name                  GitHub repo to download from (default: this fork)
 #   -y, --yes                          do not ask for confirmation
 #
@@ -25,6 +26,7 @@ NODE_MAJOR=22
 COMMAND=""
 FORMAT=""
 SKIP_DEPS=0
+SSH_HANDLER=1
 ASSUME_YES=0
 REPO="${TABBY_REPO:-}"
 
@@ -43,6 +45,7 @@ while [ $# -gt 0 ]; do
         --format) FORMAT="${2:-}"; shift ;;
         --format=*) FORMAT="${1#*=}" ;;
         --skip-deps) SKIP_DEPS=1 ;;
+        --no-ssh-handler) SSH_HANDLER=0 ;;
         --repo) REPO="${2:-}"; shift ;;
         --repo=*) REPO="${1#*=}" ;;
         -y|--yes) ASSUME_YES=1 ;;
@@ -266,7 +269,7 @@ find_package () {
 # ---------------------------------------------------------------- install
 
 APPIMAGE_PATH="$HOME/.local/bin/tabby.AppImage"
-DESKTOP_PATH="$HOME/.local/share/applications/tabby-custom.desktop"
+DESKTOP_PATH="$HOME/.local/share/applications/tabby.desktop"
 
 install_package_file () {
     local file="$1"
@@ -291,12 +294,34 @@ Terminal=false
 Type=Application
 Categories=Utility;TerminalEmulator;System;
 StartupWMClass=tabby
+MimeType=x-scheme-handler/tabby;x-scheme-handler/ssh;
 EOF
             command -v update-desktop-database >/dev/null && update-desktop-database "$(dirname "$DESKTOP_PATH")" || true
             case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) warn "$HOME/.local/bin is not in PATH; start Tabby from the app menu or run $APPIMAGE_PATH" ;; esac
             ;;
     esac
+    register_ssh_handler
     say "Done. Start Tabby from your app menu or run: $( [ "$FORMAT" = appimage ] && echo "$APPIMAGE_PATH" || echo tabby )"
+}
+
+# Make ssh:// links (e.g. "Start SSH Session" in a PAM web portal) open in Tabby.
+# Per user, no root needed; can be turned off in Tabby: Settings > Application.
+register_ssh_handler () {
+    [ "$SSH_HANDLER" -eq 1 ] || return 0
+    if ! command -v xdg-mime >/dev/null; then
+        warn "xdg-mime not found, cannot make Tabby open ssh:// links"
+        return 0
+    fi
+    if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then
+        warn "running as root: run 'xdg-mime default tabby.desktop x-scheme-handler/ssh' as your own user to open ssh:// links in Tabby"
+        return 0
+    fi
+    command -v update-desktop-database >/dev/null && update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
+    if xdg-mime default tabby.desktop x-scheme-handler/ssh; then
+        say "ssh:// links now open in Tabby (turn off in Settings > Application, or use --no-ssh-handler)"
+    else
+        warn "could not register Tabby for ssh:// links"
+    fi
 }
 
 asset_name () {

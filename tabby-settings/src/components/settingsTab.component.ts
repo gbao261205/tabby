@@ -34,6 +34,7 @@ export class SettingsTabComponent extends BaseTabComponent {
     configDefaults: any
     configFile: string
     isShellIntegrationInstalled = false
+    isSSHURLHandlerInstalled = false
     checkingForUpdate = false
     updateAvailable = false
     showConfigDefaults = false
@@ -73,6 +74,18 @@ export class SettingsTabComponent extends BaseTabComponent {
 
     async ngOnInit () {
         this.isShellIntegrationInstalled = await this.platform.isShellIntegrationInstalled()
+        if (this.platform.isSSHURLHandlerSupported()) {
+            this.isSSHURLHandlerInstalled = await this.platform.isSSHURLHandlerInstalled()
+        }
+    }
+
+    async toggleSSHURLHandler () {
+        try {
+            await this.platform.setSSHURLHandlerInstalled(!this.isSSHURLHandlerInstalled)
+        } catch (e) {
+            console.error('Could not change the ssh:// link handler', e)
+        }
+        this.isSSHURLHandlerInstalled = await this.platform.isSSHURLHandlerInstalled()
     }
 
     async toggleShellIntegration () {

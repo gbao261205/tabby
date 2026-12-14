@@ -134,6 +134,42 @@ export class ElectronPlatformService extends PlatformService {
         await this.shellIntegration.remove()
     }
 
+    isSSHURLHandlerSupported (): boolean {
+        return this.hostApp.platform === Platform.Linux
+    }
+
+    /** The .desktop file this build was installed with, as in app/lib/index.ts */
+    private get desktopFileName (): string {
+        return process.env.CHROME_DESKTOP ?? 'tabby.desktop'
+    }
+
+    async isSSHURLHandlerInstalled (): Promise<boolean> {
+        try {
+            const [stdout] = await execFile('xdg-mime', ['query', 'default', 'x-scheme-handler/ssh'])
+            return stdout.toString().trim() === this.desktopFileName
+        } catch {
+            return false
+        }
+    }
+
+    async setSSHURLHandlerInstalled (installed: boolean): Promise<void> {
+        if (installed) {
+            await execFile('xdg-mime', ['default', this.desktopFileName, 'x-scheme-handler/ssh'])
+            return
+        }
+        // xdg-mime cannot unset a default, so drop our entry from the user's mimeapps.list
+        const configHome = process.env.XDG_CONFIG_HOME ?? path.join(os.homedir(), '.config')
+        const listPath = path.join(configHome, 'mimeapps.list')
+        if (!fsSync.existsSync(listPath)) {
+            return
+        }
+        const lines = (await fs.readFile(listPath, 'utf8')).split('\n')
+        const filtered = lines.filter(line => !(line.startsWith('x-scheme-handler/ssh=') && line.includes(this.desktopFileName)))
+        if (filtered.length !== lines.length) {
+            await fs.writeFile(listPath, filtered.join('\n'))
+        }
+    }
+
     async loadConfig (): Promise<string> {
         if (fsSync.existsSync(this.configPath)) {
             return fs.readFile(this.configPath, 'utf8')

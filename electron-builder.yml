@@ -87,7 +87,7 @@ linux:
   desktop:
     entry:
       StartupWMClass: tabby
-      MimeType: x-scheme-handler/tabby
+      MimeType: x-scheme-handler/tabby;x-scheme-handler/ssh
 snap:
   plugs:
   - default

@@ -144,6 +144,13 @@ export class ElectronPlatformService extends PlatformService {
     }
 
     async isSSHURLHandlerInstalled (): Promise<boolean> {
+        const optedOut = await this.editMimeAppsList(
+            sections => (sections.get('Removed Associations')?.get('x-scheme-handler/ssh') ?? []).includes(this.desktopFileName),
+            false,
+        )
+        if (optedOut) {
+            return false
+        }
         try {
             const [stdout] = await execFile('xdg-mime', ['query', 'default', 'x-scheme-handler/ssh'])
             return stdout.toString().trim() === this.desktopFileName
@@ -153,21 +160,79 @@ export class ElectronPlatformService extends PlatformService {
     }
 
     async setSSHURLHandlerInstalled (installed: boolean): Promise<void> {
+        const desktop = this.desktopFileName
+        // Undo an earlier opt-out, or record one: when Tabby is the only app that
+        // declares x-scheme-handler/ssh it stays the default unless explicitly removed
+        await this.editMimeAppsList(sections => {
+            const key = 'x-scheme-handler/ssh'
+            const withoutUs = (section: string) => {
+                const list = (sections.get(section)?.get(key) ?? []).filter(x => x !== desktop)
+                if (list.length) {
+                    sections.get(section)!.set(key, list)
+                } else {
+                    sections.get(section)?.delete(key)
+                }
+            }
+            withoutUs('Removed Associations')
+            withoutUs('Default Applications')
+            withoutUs('Added Associations')
+            if (installed) {
+                for (const section of ['Default Applications', 'Added Associations']) {
+                    if (!sections.has(section)) {
+                        sections.set(section, new Map())
+                    }
+                    sections.get(section)!.set(key, [desktop, ...sections.get(section)!.get(key) ?? []])
+                }
+            } else {
+                if (!sections.has('Removed Associations')) {
+                    sections.set('Removed Associations', new Map())
+                }
+                const removed = sections.get('Removed Associations')!
+                removed.set(key, [...removed.get(key) ?? [], desktop])
+            }
+        })
         if (installed) {
-            await execFile('xdg-mime', ['default', this.desktopFileName, 'x-scheme-handler/ssh'])
-            return
+            // also lets desktop-specific backends (gio, KDE) record it their own way
+            await execFile('xdg-mime', ['default', desktop, 'x-scheme-handler/ssh']).catch(() => null)
         }
-        // xdg-mime cannot unset a default, so drop our entry from the user's mimeapps.list
+    }
+
+    /** Edits $XDG_CONFIG_HOME/mimeapps.list, keeping keys and sections it does not touch */
+    private async editMimeAppsList<T> (edit: (sections: Map<string, Map<string, string[]>>) => T, save = true): Promise<T> {
         const configHome = process.env.XDG_CONFIG_HOME ?? path.join(os.homedir(), '.config')
         const listPath = path.join(configHome, 'mimeapps.list')
-        if (!fsSync.existsSync(listPath)) {
-            return
+        const sections = new Map<string, Map<string, string[]>>()
+        const preamble: string[] = []
+        if (fsSync.existsSync(listPath)) {
+            let current: Map<string, string[]>|null = null
+            for (const line of (await fs.readFile(listPath, 'utf8')).split('\n')) {
+                const header = /^\[(.+)\]\s*$/.exec(line)
+                if (header) {
+                    current = sections.get(header[1]) ?? new Map()
+                    sections.set(header[1], current)
+                } else if (current && line.includes('=') && !line.startsWith('#')) {
+                    const [key, ...rest] = line.split('=')
+                    current.set(key.trim(), rest.join('=').split(';').map(x => x.trim()).filter(x => x))
+                } else if (!current && line.trim()) {
+                    preamble.push(line)
+                }
+            }
         }
-        const lines = (await fs.readFile(listPath, 'utf8')).split('\n')
-        const filtered = lines.filter(line => !(line.startsWith('x-scheme-handler/ssh=') && line.includes(this.desktopFileName)))
-        if (filtered.length !== lines.length) {
-            await fs.writeFile(listPath, filtered.join('\n'))
+        const result = edit(sections)
+        if (!save) {
+            return result
         }
+        const out: string[] = [...preamble]
+        for (const [name, entries] of sections) {
+            out.push(`[${name}]`)
+            for (const [key, values] of entries) {
+                out.push(`${key}=${values.join(';')};`)
+            }
+            out.push('')
+        }
+        await fs.mkdir(configHome, { recursive: true })
+        await fs.writeFile(listPath, out.join('\n'))
+        return result
     }
 
     async loadConfig (): Promise<string> {

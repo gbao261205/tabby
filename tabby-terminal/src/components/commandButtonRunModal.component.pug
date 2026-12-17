@@ -1,0 +1,41 @@
+form((ngSubmit)='run()')
+    .modal-header
+        h4.m-0 {{button.name}}
+
+    .modal-body
+        .mb-3(*ngFor='let field of button.fields')
+            label.form-label([attr.for]='"cb-field-" + field.key') {{field.label}}
+            .input-group
+                input.form-control.field-input(
+                    [id]='"cb-field-" + field.key',
+                    [name]='field.key',
+                    [type]='field.secret && !revealed.has(field.key) ? "password" : "text"',
+                    [(ngModel)]='values[field.key]',
+                    autocomplete='off',
+                    spellcheck='false'
+                )
+                button.btn.btn-secondary(
+                    *ngIf='field.secret',
+                    type='button',
+                    (click)='toggleReveal(field)',
+                    [title]='(revealed.has(field.key) ? "Hide" : "Show")|translate'
+                ) {{(revealed.has(field.key) ? 'Hide' : 'Show')|translate}}
+
+        .form-check.mb-1(*ngIf='rememberedFields.length')
+            input.form-check-input#cb-remember(type='checkbox', name='remember', [(ngModel)]='remember')
+            label.form-check-label(for='cb-remember', translate) Remember for next time
+        .text-muted.small.ms-4(*ngIf='rememberedFields.length') {{rememberLabel}}
+        .text-muted.small.ms-4(*ngIf='!canRememberSecrets', translate) Passwords cannot be remembered here: no keychain is available and the vault is off
+
+        .cb-preview-label(translate) Command
+        .cb-preview {{preview}}
+
+    .modal-footer
+        button.btn.btn-link.me-auto(
+            *ngIf='hasSaved',
+            type='button',
+            (click)='forget()',
+            translate
+        ) Forget saved values
+        button.btn.btn-secondary(type='button', (click)='cancel()', translate) Cancel
+        button.btn.btn-primary(type='submit', translate) Run

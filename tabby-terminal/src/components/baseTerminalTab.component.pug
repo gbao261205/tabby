@@ -17,6 +17,18 @@ button.btn.btn-sm.btn-link.toolbar-pin-button(
 )
     i.fas.fa-wrench
 
+.command-button-bar(*ngIf='commandButtons.showBar')
+    button.command-button(
+        *ngFor='let button of commandButtons.buttons',
+        (click)='runCommandButton(button, $event)',
+        (contextmenu)='showCommandButtonMenu(button, $event)',
+        [title]='button.command'
+    ) {{button.name}}
+    button.command-button.command-button-add(
+        (click)='showAddCommandButtonMenu($event)',
+        title='Add a command button'
+    ) +
+
 .send-status-bar(*ngIf='sendJob', [class.paused]='sendJob.paused')
     .send-status-progress([style.width.%]='sendJob.percent')
     span.send-status-count(

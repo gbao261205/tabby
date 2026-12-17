@@ -1,0 +1,37 @@
+.cb-settings-header
+    div
+        h3.m-0(translate) Command buttons
+        .text-muted.small.mt-1
+            span(translate) Saved commands shown as buttons under the terminal. Placeholders such as
+            code.mx-1 {{ '{{server}}' }}
+            span(translate) are asked for when you click, and can be remembered.
+    .btn-group(ngbDropdown, placement='bottom-end')
+        button.btn.btn-primary(ngbDropdownToggle, translate) Add button
+        div(ngbDropdownMenu)
+            button(
+                ngbDropdownItem,
+                *ngFor='let preset of presets',
+                (click)='commandButtons.add(preset.id)'
+            ) {{preset.name|translate}}
+
+.form-line
+    .header
+        .title(translate) Show the button bar
+        .description(translate) Under each terminal, when there are buttons
+    toggle(
+        [(ngModel)]='config.store.terminal.showCommandButtonBar',
+        (ngModelChange)='config.save()',
+    )
+
+.cb-list(*ngIf='commandButtons.buttons.length')
+    .cb-item(*ngFor='let button of commandButtons.buttons; let first = first; let last = last; trackBy: trackById')
+        .cb-item-text
+            .cb-item-name {{button.name}}
+            .cb-item-command {{button.command}}
+        .cb-item-actions
+            button.btn.btn-link.btn-sm((click)='commandButtons.move(button, -1)', [disabled]='first', translate) Up
+            button.btn.btn-link.btn-sm((click)='commandButtons.move(button, 1)', [disabled]='last', translate) Down
+            button.btn.btn-link.btn-sm((click)='commandButtons.edit(button)', translate) Edit
+            button.btn.btn-link.btn-sm.text-danger((click)='commandButtons.remove(button)', translate) Delete
+
+.text-muted.small.py-2(*ngIf='!commandButtons.buttons.length', translate) No buttons yet. Use "Add button" to create one, for example from the Juniper FTP copy preset.

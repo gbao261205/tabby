@@ -21,6 +21,9 @@ import { ColorSchemeSelectorComponent } from './components/colorSchemeSelector.c
 import { InputProcessingSettingsComponent } from './components/inputProcessingSettings.component'
 import { SendDelaySettingsComponent } from './components/sendDelaySettings.component'
 import { SendErrorModalComponent } from './components/sendErrorModal.component'
+import { CommandButtonRunModalComponent } from './components/commandButtonRunModal.component'
+import { CommandButtonEditorModalComponent } from './components/commandButtonEditorModal.component'
+import { CommandButtonsSettingsComponent } from './components/commandButtonsSettings.component'
 import { ColorSchemeSettingsForModeComponent } from './components/colorSchemeSettingsForMode.component'
 
 import { TerminalDecorator } from './api/decorator'
@@ -77,6 +80,9 @@ import { DefaultColorSchemes } from './colorSchemes'
         InputProcessingSettingsComponent,
         SendDelaySettingsComponent,
         SendErrorModalComponent,
+        CommandButtonRunModalComponent,
+        CommandButtonEditorModalComponent,
+        CommandButtonsSettingsComponent,
         ColorSchemeSettingsForModeComponent,
     ],
     exports: [

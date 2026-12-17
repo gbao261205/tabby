@@ -1,0 +1,19 @@
+.cb-preview-label {
+    margin-top: 16px;
+    margin-bottom: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    opacity: .6;
+}
+
+.cb-preview {
+    font-family: var(--bs-font-monospace, monospace);
+    font-size: 13px;
+    padding: 8px 10px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, .25);
+    white-space: pre-wrap;
+    word-break: break-all;
+}

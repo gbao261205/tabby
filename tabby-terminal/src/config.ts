@@ -71,6 +71,8 @@ export class TerminalConfigProvider extends ConfigProvider {
             replaceNewlinesWithSpacesOnPaste: false,
             trimWhitespaceOnPaste: true,
             sendDelay: { ...SEND_DELAY_DEFAULTS },
+            commandButtons: [],
+            showCommandButtonBar: true,
         },
     }
 

@@ -1,0 +1,48 @@
+.cb-section {
+    margin-top: 20px;
+}
+
+.cb-section-title {
+    margin-bottom: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    opacity: .6;
+}
+
+.cb-fields {
+    margin-bottom: 4px;
+
+    th {
+        font-weight: 500;
+        font-size: 12px;
+        opacity: .75;
+        border: none;
+    }
+
+    td {
+        border: none;
+    }
+}
+
+.cb-response {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    input {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .btn {
+        flex: none;
+    }
+
+    .cb-arrow {
+        flex: none;
+        font-size: 12px;
+        opacity: .6;
+    }
+}

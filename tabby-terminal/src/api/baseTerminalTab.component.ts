@@ -24,6 +24,8 @@ import { MultifocusService } from '../services/multifocus.service'
 import { getTerminalBackgroundColor, normalizePasteLineEndings } from '../helpers'
 import { SendErrorModalComponent } from '../components/sendErrorModal.component'
 import { SendJob, SendDelayOptions, ProfileSendDelayOptions, normalizeSendDelayOptions, prepareTextForSending } from '../sendDelay'
+import { CommandButton, COMMAND_BUTTON_PRESETS } from '../commandButtons'
+import { CommandButtonsService } from '../services/commandButtons.service'
 
 
 const INACTIVE_TAB_UNLOAD_DELAY = 1000 * 30
@@ -132,6 +134,8 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     protected hotkeys: HotkeysService
     protected platform: PlatformService
     protected notifications: NotificationsService
+    /** @hidden */
+    commandButtons: CommandButtonsService
     protected log: LogService
     protected decorators: TerminalDecorator[] = []
     protected hostWindow: HostWindowService
@@ -226,6 +230,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.multifocus = injector.get(MultifocusService)
         this.themes = injector.get(ThemesService)
         this.commands = injector.get(CommandService)
+        this.commandButtons = injector.get(CommandButtonsService)
 
         this.logger = this.log.create('baseTerminalTab')
         this.setTitle(this.translate.instant('Terminal'))
@@ -617,6 +622,44 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             .then(data => new TextDecoder('utf-8').decode(data))
             .finally(() => upload.close())
         await this.sendTextWithDelay(text, { ...this.getSendDelayOptions(), enabled: true })
+    }
+
+    /** Runs a command button; Shift-click always asks for the values */
+    runCommandButton (button: CommandButton, event?: MouseEvent): void {
+        this.commandButtons.run(this, button, !!event?.shiftKey)
+    }
+
+    /** Right-click menu of a command button */
+    showCommandButtonMenu (button: CommandButton, event: MouseEvent): void {
+        event.preventDefault()
+        this.platform.popupContextMenu([
+            {
+                label: this.translate.instant('Run with other values…'),
+                click: () => this.commandButtons.run(this, button, true),
+            },
+            {
+                label: this.translate.instant('Edit…'),
+                click: () => this.commandButtons.edit(button),
+            },
+            {
+                label: this.translate.instant('Forget saved values'),
+                enabled: Object.keys(button.saved).length > 0,
+                click: () => this.commandButtons.forgetValues(button),
+            },
+            { type: 'separator' },
+            {
+                label: this.translate.instant('Delete'),
+                click: () => this.commandButtons.remove(button),
+            },
+        ], event)
+    }
+
+    /** Menu of the button bar's add button */
+    showAddCommandButtonMenu (event: MouseEvent): void {
+        this.platform.popupContextMenu(COMMAND_BUTTON_PRESETS.map(preset => ({
+            label: this.translate.instant(preset.name),
+            click: () => this.commandButtons.add(preset.id),
+        })), event)
     }
 
     /** Stops a delayed send in progress, if any */

@@ -1,0 +1,48 @@
+.cb-settings-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 8px;
+}
+
+.cb-list {
+    margin-top: 8px;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.cb-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    background: rgba(0, 0, 0, .15);
+
+    & + .cb-item {
+        border-top: 1px solid rgba(255, 255, 255, .05);
+    }
+}
+
+.cb-item-text {
+    flex: auto;
+    min-width: 0;
+}
+
+.cb-item-name {
+    font-weight: 600;
+}
+
+.cb-item-command {
+    font-family: var(--bs-font-monospace, monospace);
+    font-size: 12px;
+    opacity: .7;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cb-item-actions {
+    flex: none;
+    display: flex;
+}

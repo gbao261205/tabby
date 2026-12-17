@@ -1,0 +1,72 @@
+.modal-header
+    h4.m-0(translate) Command button
+
+.modal-body
+    .mb-3
+        label.form-label(for='cb-name', translate) Button name
+        input.form-control#cb-name(type='text', [(ngModel)]='button.name', autofocus)
+
+    .mb-3
+        label.form-label(for='cb-command', translate) Command
+        textarea.form-control.font-monospace#cb-command(
+            rows='3',
+            wrap='off',
+            spellcheck='false',
+            [(ngModel)]='button.command',
+            (ngModelChange)='updateFields()'
+        )
+        .form-text
+            span(translate) Write a placeholder where a value should be asked for, e.g.
+            code.mx-1 {{ 'ftp://{{username}}@{{server}}/' }}
+            span(translate) Each line is typed and followed by Enter.
+
+    .cb-section(*ngIf='button.fields.length')
+        .cb-section-title(translate) Values asked for
+        table.table.table-sm.cb-fields
+            thead
+                tr
+                    th(translate) Placeholder
+                    th(translate) Label
+                    th(translate) Default
+                    th.text-center(translate) Hidden
+                    th.text-center(translate) Remember
+            tbody
+                tr(*ngFor='let field of button.fields')
+                    td.font-monospace.align-middle {{field.key}}
+                    td
+                        input.form-control.form-control-sm(type='text', [(ngModel)]='field.label')
+                    td
+                        input.form-control.form-control-sm(
+                            [type]='field.secret ? "password" : "text"',
+                            [(ngModel)]='field.defaultValue',
+                            [disabled]='field.secret'
+                        )
+                    td.text-center.align-middle
+                        input.form-check-input(type='checkbox', [(ngModel)]='field.secret')
+                    td.text-center.align-middle
+                        input.form-check-input(type='checkbox', [(ngModel)]='field.remember')
+        .form-text(translate) Hidden values are typed without being shown, and remembered ones are kept in the system keychain (or the vault), not in the config file.
+
+    .cb-section
+        .cb-section-title(translate) Automatic replies
+        .form-text.mb-2(translate) When the last line of output matches the pattern, the reply is typed followed by Enter, in order, once each. Use this for password prompts so the password is not part of the command.
+        .cb-response.mb-2(*ngFor='let response of button.responses; let i = index')
+            input.form-control.form-control-sm.font-monospace(
+                type='text',
+                [(ngModel)]='response.prompt',
+                [class.is-invalid]='invalidPatterns.includes(response.prompt)',
+                placeholder='Prompt pattern'
+            )
+            span.cb-arrow(translate) reply
+            input.form-control.form-control-sm.font-monospace(
+                type='text',
+                [(ngModel)]='response.send',
+                (ngModelChange)='updateFields()',
+                placeholder='{{ "{{" }}password{{ "}}" }}'
+            )
+            button.btn.btn-sm.btn-link((click)='removeResponse(i)', translate) Remove
+        button.btn.btn-sm.btn-secondary((click)='addResponse()', translate) Add reply
+
+.modal-footer
+    button.btn.btn-secondary((click)='cancel()', translate) Cancel
+    button.btn.btn-primary((click)='save()', [disabled]='!canSave', translate) Save

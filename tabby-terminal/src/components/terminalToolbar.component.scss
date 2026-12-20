@@ -39,3 +39,31 @@
         margin-right: 5px;
     }
 }
+
+.session-log-toggle {
+    opacity: .6;
+
+    // Not the link color after a click: the dot shows the state
+    &, &:hover, &:focus, &:active {
+        color: inherit;
+    }
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    .session-log-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        border: 1px solid currentColor;
+    }
+
+    &.active {
+        opacity: 1;
+
+        .session-log-dot {
+            border-color: var(--bs-danger, #dc3545);
+            background: var(--bs-danger, #dc3545);
+        }
+    }
+}

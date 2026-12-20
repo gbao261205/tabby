@@ -94,6 +94,11 @@ export abstract class Frontend {
     abstract supportsBracketedPaste (): boolean
     abstract isAlternateScreenActive (): boolean
 
+    /** Text on the cursor's line, up to the cursor (often the prompt) */
+    getCursorLineText (): string {
+        return ''
+    }
+
     /** Whether the running application has asked for mouse events */
     isMouseTrackingActive (): boolean {
         return false

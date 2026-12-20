@@ -139,6 +139,15 @@ export class DirectoryUpload {
 
 export type PlatformTheme = 'light'|'dark'
 
+/** A text file opened for appending */
+export interface TextFileWriter {
+    /** Full path of the file */
+    readonly path: string
+    /** Appends text; writes are made in order */
+    write: (text: string) => Promise<void>
+    close: () => Promise<void>
+}
+
 export abstract class PlatformService {
     supportsWindowControls = false
 
@@ -272,6 +281,19 @@ export abstract class PlatformService {
     }
 
     openPath (path: string): void {
+        throw new Error('Not implemented')
+    }
+
+    /** Folder session logs go to unless one is set, or null if this platform cannot write them */
+    getDefaultSessionLogFolder (): string|null {
+        return null
+    }
+
+    /**
+     * Opens a text file for appending, creating its folder if needed.
+     * A leading ~ in the folder stands for the home folder.
+     */
+    async openTextFileForAppend (folder: string, fileName: string): Promise<TextFileWriter> {
         throw new Error('Not implemented')
     }
 

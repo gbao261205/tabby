@@ -581,6 +581,12 @@ export class XTermFrontend extends Frontend {
         return this.xterm.getSelection()
     }
 
+    getCursorLineText (): string {
+        const buffer = this.xterm.buffer.active
+        const line = buffer.getLine(buffer.baseY + buffer.cursorY)
+        return line?.translateToString(false, 0, buffer.cursorX) ?? ''
+    }
+
     copySelection (): void {
         const text = this.getSelection()
         if (!text.trim().length) {

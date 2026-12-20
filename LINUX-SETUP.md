@@ -52,3 +52,11 @@ Tùy chọn: `--format deb|rpm|pacman|appimage`, `--skip-deps` (không cài gói
 
 - Gói `.deb`/`.rpm` có cùng tên với Tabby chính chủ (`tabby-terminal`), nên cài bản này sẽ thay thế Tabby gốc nếu máy đang có.
 - Nếu Tabby báo có bản cập nhật, đó là bản chính chủ, không có tính năng send delay. Có thể tắt kiểm tra cập nhật trong Settings → Application.
+
+## Ghi log phiên làm việc
+
+Chuột phải vào terminal → **Log session to file**, hoặc bấm nút **Log** trên toolbar của tab. Từ lúc bật, mọi lệnh bạn gõ và output của chúng được ghi liên tục ra một file `.txt` cho đến khi tắt hoặc đóng tab, nên output dài không bị mất dù đã trôi khỏi lịch sử của terminal.
+
+- File mặc định nằm trong `~/tabby-logs/`, tên là tên tab kèm ngày giờ, ví dụ `noc@10.1.1.1_22_2026-12-20_10-12-01.txt`.
+- Nội dung là chữ thuần: không có mã màu, các dấu `---(more)---` / `--More--` đã được bỏ.
+- Settings → Terminal → **Session log**: đổi thư mục, tự ghi log mọi tab mới, thêm giờ vào đầu mỗi dòng.

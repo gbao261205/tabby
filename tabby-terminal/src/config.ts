@@ -1,6 +1,7 @@
 import { ConfigProvider, Platform } from 'tabby-core'
 import { DefaultColorSchemes } from './colorSchemes'
 import { SEND_DELAY_DEFAULTS } from './sendDelay'
+import { SESSION_LOG_DEFAULTS } from './sessionLog'
 
 /** @hidden */
 export class TerminalConfigProvider extends ConfigProvider {
@@ -9,6 +10,7 @@ export class TerminalConfigProvider extends ConfigProvider {
             'copy-current-path': [],
             'toggle-send-delay': [],
             'send-text-file': [],
+            'toggle-session-log': [],
             'debug-save-state': ['Ctrl-Shift-Alt-1'],
             'debug-load-state': ['Ctrl-Shift-Alt-2'],
             'debug-copy-state': ['Ctrl-Shift-Alt-3'],
@@ -71,6 +73,7 @@ export class TerminalConfigProvider extends ConfigProvider {
             replaceNewlinesWithSpacesOnPaste: false,
             trimWhitespaceOnPaste: true,
             sendDelay: { ...SEND_DELAY_DEFAULTS },
+            sessionLog: { ...SESSION_LOG_DEFAULTS },
             commandButtons: [],
             showCommandButtonBar: true,
         },

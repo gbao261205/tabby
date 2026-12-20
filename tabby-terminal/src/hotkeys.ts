@@ -118,6 +118,10 @@ export class TerminalHotkeyProvider extends HotkeyProvider {
             name: this.translate.instant('Toggle send delay (global setting)'),
         },
         {
+            id: 'toggle-session-log',
+            name: this.translate.instant('Start or stop logging the current tab to a file'),
+        },
+        {
             id: 'send-text-file',
             name: this.translate.instant('Send text file with the send delay'),
         },

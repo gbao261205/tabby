@@ -5,7 +5,7 @@ import * as os from 'os'
 import promiseIpc, { RendererProcessType } from 'electron-promise-ipc'
 import { execFile } from 'mz/child_process'
 import { Injectable, NgZone } from '@angular/core'
-import { PlatformService, ClipboardContent, Platform, MenuItemOptions, MessageBoxOptions, MessageBoxResult, DirectoryUpload, FileUpload, FileDownload, DirectoryDownload, FileUploadOptions, wrapPromise, TranslateService, FileTransfer, PlatformTheme } from 'tabby-core'
+import { PlatformService, ClipboardContent, Platform, MenuItemOptions, MessageBoxOptions, MessageBoxResult, DirectoryUpload, FileUpload, FileDownload, DirectoryDownload, FileUploadOptions, wrapPromise, TranslateService, FileTransfer, PlatformTheme, TextFileWriter } from 'tabby-core'
 import { ElectronService } from '../services/electron.service'
 import { ElectronHostWindow } from './hostWindow.service'
 import { ShellIntegrationService } from './shellIntegration.service'
@@ -297,6 +297,41 @@ export class ElectronPlatformService extends PlatformService {
 
     openPath (p: string): void {
         this.electron.shell.openPath(p)
+    }
+
+    getDefaultSessionLogFolder (): string {
+        return path.join(os.homedir(), 'tabby-logs')
+    }
+
+    async openTextFileForAppend (folder: string, fileName: string): Promise<TextFileWriter> {
+        if (folder === '~' || folder.startsWith('~/') || folder.startsWith('~\\')) {
+            folder = path.join(os.homedir(), folder.slice(1))
+        }
+        const filePath = path.resolve(folder, fileName)
+        await fs.mkdir(path.dirname(filePath), { recursive: true })
+        const handle = await fs.open(filePath, 'a')
+        // Each write waits for the one before it, so lines stay in order
+        let queue: Promise<void> = Promise.resolve()
+        let closed = false
+        return {
+            path: filePath,
+            write: text => {
+                if (closed) {
+                    return Promise.resolve()
+                }
+                const result = queue.then(() => handle.appendFile(text, 'utf8'))
+                queue = result.catch(() => undefined)
+                return result
+            },
+            close: async () => {
+                if (closed) {
+                    return
+                }
+                closed = true
+                await queue
+                await handle.close()
+            },
+        }
     }
 
     getOSRelease (): string {

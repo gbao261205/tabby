@@ -20,6 +20,7 @@ import { TerminalToolbarComponent } from './components/terminalToolbar.component
 import { ColorSchemeSelectorComponent } from './components/colorSchemeSelector.component'
 import { InputProcessingSettingsComponent } from './components/inputProcessingSettings.component'
 import { SendDelaySettingsComponent } from './components/sendDelaySettings.component'
+import { SessionLogSettingsComponent } from './components/sessionLogSettings.component'
 import { SendErrorModalComponent } from './components/sendErrorModal.component'
 import { CommandButtonRunModalComponent } from './components/commandButtonRunModal.component'
 import { CommandButtonEditorModalComponent } from './components/commandButtonEditorModal.component'
@@ -79,6 +80,7 @@ import { DefaultColorSchemes } from './colorSchemes'
         TerminalToolbarComponent,
         InputProcessingSettingsComponent,
         SendDelaySettingsComponent,
+        SessionLogSettingsComponent,
         SendErrorModalComponent,
         CommandButtonRunModalComponent,
         CommandButtonEditorModalComponent,
@@ -94,6 +96,7 @@ import { DefaultColorSchemes } from './colorSchemes'
         TerminalToolbarComponent,
         InputProcessingSettingsComponent,
         SendDelaySettingsComponent,
+        SessionLogSettingsComponent,
     ],
 })
 export default class TerminalModule { } // eslint-disable-line @typescript-eslint/no-extraneous-class
@@ -114,3 +117,4 @@ export { LoginScriptsSettingsComponent, StreamProcessingSettingsComponent }
 export { MultifocusService } from './services/multifocus.service'
 export { TerminalColorScheme } from 'tabby-core' // was previously defined in this plugin
 export * from './sendDelay'
+export * from './sessionLog'

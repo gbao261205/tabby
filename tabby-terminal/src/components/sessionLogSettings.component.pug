@@ -1,0 +1,32 @@
+ng-container(*ngIf='supported')
+    .sl-header
+        h3(translate) Session log
+        .sl-description(translate) Write everything a tab shows, your commands and their output, to a text file until you stop it. Start and stop it from the tab's right-click menu or the Log button in its toolbar.
+
+    .form-line
+        .header
+            .title(translate) Log folder
+            .description
+                span(translate) Each log is a new file named after the tab, with the date and time
+                .font-monospace.sl-current-folder {{options.folder || defaultFolder}}
+        .sl-folder-buttons
+            button.btn.btn-secondary((click)='pickFolder()', translate) Choose…
+            button.btn.btn-link(*ngIf='options.folder', (click)='resetFolder()', translate) Use default
+
+    .form-line
+        .header
+            .title(translate) Log every new tab automatically
+            .description(translate) Logging starts as soon as a tab connects
+        toggle(
+            [(ngModel)]='options.autoStart',
+            (ngModelChange)='save()',
+        )
+
+    .form-line
+        .header
+            .title(translate) Add the time to each line
+            .description(translate) Puts the date and time in front of every line in the file
+        toggle(
+            [(ngModel)]='options.timestamps',
+            (ngModelChange)='save()',
+        )

@@ -224,6 +224,29 @@ export class TerminalCommandProvider extends CommandProvider {
                 })
             }
 
+            if (tab.sessionLogSupported) {
+                commands.push({
+                    id: 'terminal:session-log',
+                    label: this.translate.instant('Log session to file'),
+                    locations: [CommandLocation.TabBodyMenu, CommandLocation.TabHeaderMenu],
+                    group: 'terminal:session-log',
+                    weight: 2.5,
+                    checked: tab.isSessionLogging(),
+                    hotkey: 'toggle-session-log',
+                    run: async () => tab.toggleSessionLog(),
+                })
+                if (tab.isSessionLogging()) {
+                    commands.push({
+                        id: 'terminal:show-session-log',
+                        label: this.translate.instant('Show log file'),
+                        locations: [CommandLocation.TabBodyMenu],
+                        group: 'terminal:session-log',
+                        weight: 2.6,
+                        run: async () => tab.showSessionLogFile(),
+                    })
+                }
+            }
+
             const actions: [string, string, () => any][] = [
                 ['search', this.translate.instant('Search'), () => tab.showSearch()],
                 ['select-all', this.translate.instant('Select all'), () => tab.frontend?.selectAll()],

@@ -1,0 +1,26 @@
+.sl-header {
+    margin-bottom: 12px;
+
+    h3 {
+        margin: 0 0 4px;
+    }
+
+    .sl-description {
+        font-size: 0.85rem;
+        opacity: 0.6;
+    }
+}
+
+.sl-current-folder {
+    margin-top: 4px;
+    font-size: 0.8rem;
+    opacity: 0.85;
+    word-break: break-all;
+}
+
+.sl-folder-buttons {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}

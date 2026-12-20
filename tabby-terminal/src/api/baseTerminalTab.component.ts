@@ -1,4 +1,4 @@
-import { Observable, Subject, first, auditTime, debounce, interval } from 'rxjs'
+import { Observable, Subject, Subscription, first, auditTime, debounce, interval } from 'rxjs'
 import { Spinner } from 'cli-spinner'
 import colors from 'ansi-colors'
 import { NgZone, OnInit, OnDestroy, Injector, ViewChild, HostBinding, Input, ElementRef, InjectFlags, Component } from '@angular/core'
@@ -26,6 +26,7 @@ import { SendErrorModalComponent } from '../components/sendErrorModal.component'
 import { SendJob, SendDelayOptions, ProfileSendDelayOptions, normalizeSendDelayOptions, prepareTextForSending } from '../sendDelay'
 import { CommandButton, COMMAND_BUTTON_PRESETS } from '../commandButtons'
 import { CommandButtonsService } from '../services/commandButtons.service'
+import { SessionLogger, normalizeSessionLogOptions, sessionLogFileName } from '../sessionLog'
 
 
 const INACTIVE_TAB_UNLOAD_DELAY = 1000 * 30
@@ -157,6 +158,12 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     sendJob: SendJob|null = null
     /** Send delay turned on or off for this tab from its toolbar, overriding the settings; null to follow them */
     sendDelayTabOverride: boolean|null = null
+    /** The log this tab is being written to, if any */
+    sessionLog: { logger: SessionLogger, path: string, subscription: Subscription }|null = null
+    /** Set while a log is being opened, so that it is only opened once */
+    private sessionLogStarting = false
+    /** The log was turned off by hand: it is not started again on reconnect */
+    private sessionLogStoppedByUser = false
     /** Shown OSC 99 notifications by ID */
     private closableNotifications = new Map<string, Notification>()
     private termContainerSubscriptions = new SubscriptionContainer()
@@ -568,6 +575,92 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         ))
     }
 
+    get sessionLogSupported (): boolean {
+        return this.platform.getDefaultSessionLogFolder() !== null
+    }
+
+    isSessionLogging (): boolean {
+        return this.sessionLog !== null
+    }
+
+    /** Starts or stops writing everything this tab shows to a text file */
+    async toggleSessionLog (): Promise<void> {
+        if (this.sessionLog) {
+            this.sessionLogStoppedByUser = true
+            await this.stopSessionLog()
+        } else {
+            this.sessionLogStoppedByUser = false
+            await this.startSessionLog()
+        }
+    }
+
+    /** Starts writing everything this tab shows to a new text file in the log folder */
+    async startSessionLog (notify = true): Promise<void> {
+        if (this.sessionLog !== null || this.sessionLogStarting || !this.sessionLogSupported) {
+            return
+        }
+        const options = normalizeSessionLogOptions(this.config.store.terminal.sessionLog)
+        // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
+        const folder = options.folder.trim() || this.platform.getDefaultSessionLogFolder()!
+        // Empty names fall through to the next one
+        // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
+        const name = sessionLogFileName(this.customTitle || this.profile.name || this.title, new Date())
+        this.sessionLogStarting = true
+        try {
+            const writer = await this.platform.openTextFileForAppend(folder, name)
+            const logger = new SessionLogger(writer, options)
+            // Whatever is already on the cursor's line (usually the prompt) starts the log,
+            // so that the first command in it has its prompt
+            const lineSoFar = this.frontend?.getCursorLineText() ?? ''
+            if (lineSoFar.trim()) {
+                await logger.feed(lineSoFar)
+            }
+            const reportError = (error: any) => {
+                this.logger.error('Could not write the session log', error)
+                if (this.sessionLog?.logger === logger) {
+                    this.notifications.error(this.translate.instant('Could not write the session log'), String(error?.message ?? error))
+                    this.stopSessionLog(false)
+                }
+            }
+            const subscription = this.output$.subscribe(data => {
+                logger.feed(data).catch(reportError)
+            })
+            this.sessionLog = { logger, path: writer.path, subscription }
+            if (notify) {
+                this.notifications.info(this.translate.instant('Logging this session'), writer.path)
+            }
+        } catch (error) {
+            this.notifications.error(this.translate.instant('Could not start the session log'), String(error?.message ?? error))
+        } finally {
+            this.sessionLogStarting = false
+        }
+    }
+
+    /** Stops the session log and closes its file */
+    async stopSessionLog (notify = true): Promise<void> {
+        const log = this.sessionLog
+        if (!log) {
+            return
+        }
+        this.sessionLog = null
+        log.subscription.unsubscribe()
+        try {
+            await log.logger.stop()
+            if (notify) {
+                this.notifications.info(this.translate.instant('Session log saved'), log.path)
+            }
+        } catch (error) {
+            this.notifications.error(this.translate.instant('Could not write the session log'), String(error?.message ?? error))
+        }
+    }
+
+    /** Shows the current log file in the file manager */
+    showSessionLogFile (): void {
+        if (this.sessionLog) {
+            this.platform.showItemInFolder(this.sessionLog.path)
+        }
+    }
+
     /**
      * Sends text line by line using the send delay settings
      * (delays, waiting for the prompt or echo, stopping on errors, text options).
@@ -726,6 +819,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
 
     async destroy (): Promise<void> {
         this.cancelDelayedSend()
+        this.stopSessionLog(false)
         this.frontend?.detach(this.content.nativeElement)
         this.frontend?.destroy()
         this.frontend = undefined
@@ -926,6 +1020,10 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     protected attachSessionHandlers (destroyOnSessionClose = false): void {
         if (!this.session) {
             throw new Error('Session not set')
+        }
+
+        if (this.sessionLogSupported && !this.sessionLogStoppedByUser && normalizeSessionLogOptions(this.config.store.terminal.sessionLog).autoStart) {
+            this.startSessionLog(false)
         }
 
         // this.session.output$.bufferTime(10).subscribe((datas) => {

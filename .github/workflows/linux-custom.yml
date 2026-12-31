@@ -39,7 +39,10 @@ jobs:
           fetch-depth: 0
 
       - name: Fetch upstream tags (for the version number)
-        run: git fetch --tags https://github.com/Eugeny/tabby || true
+        run: |
+          git fetch --tags https://github.com/Eugeny/tabby || true
+          # Each commit gets a higher version, like local builds of scripts/setup-linux.sh
+          echo "REV=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
 
       - name: Install Node
         uses: actions/setup-node@v4

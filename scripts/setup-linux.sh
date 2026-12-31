@@ -245,7 +245,21 @@ build_sources () {
     yarn run build
 }
 
+# The version comes from the original Tabby's tags (git describe). A fork's clone
+# usually lacks them, which would make every build 1.0.0-custom, so fetch them.
+# REV (the commit count) makes each new commit a higher version than the last.
+ensure_version () {
+    if ! git -C "$REPO_DIR" describe --tags --match 'v[0-9]*' >/dev/null 2>&1; then
+        say "Fetching version tags from the original Tabby repository"
+        git -C "$REPO_DIR" fetch --quiet --no-tags https://github.com/Eugeny/tabby '+refs/tags/v*:refs/tags/v*' \
+            || warn "could not fetch version tags; the package will be version 1.0.0-custom"
+    fi
+    REV="${REV:-$(git -C "$REPO_DIR" rev-list --count HEAD 2>/dev/null || echo 0)}"
+    export REV
+}
+
 build_packages () {
+    ensure_version
     build_sources
     say "Preparing built-in plugins"
     node scripts/prepackage-plugins.mjs
@@ -276,10 +290,20 @@ install_package_file () {
     [ -f "$file" ] || die "package not found: $file"
     say "Installing $(basename "$file")"
     case "$FORMAT" in
-        deb) $SUDO apt-get install -y "$(realpath "$file")" ;;
+        # Also when the installed Tabby has the same or a higher version
+        # (e.g. the official one, or an earlier build of this one)
+        deb) $SUDO apt-get install -y --reinstall --allow-downgrades "$(realpath "$file")" ;;
         rpm)
-            if [ "$PM" = "zypper" ]; then $SUDO zypper --non-interactive --no-gpg-checks install "$(realpath "$file")"
-            else $SUDO dnf install -y "$(realpath "$file")"; fi ;;
+            if [ "$PM" = "zypper" ]; then
+                $SUDO zypper --non-interactive --no-gpg-checks install --oldpackage --force "$(realpath "$file")"
+            elif rpm -q tabby-terminal >/dev/null 2>&1; then
+                # reinstall: same version; downgrade: older; install: newer
+                $SUDO dnf reinstall -y "$(realpath "$file")" 2>/dev/null \
+                    || $SUDO dnf downgrade -y "$(realpath "$file")" 2>/dev/null \
+                    || $SUDO dnf install -y "$(realpath "$file")"
+            else
+                $SUDO dnf install -y "$(realpath "$file")"
+            fi ;;
         pacman) $SUDO pacman -U --noconfirm "$(realpath "$file")" ;;
         appimage)
             mkdir -p "$(dirname "$APPIMAGE_PATH")" "$(dirname "$DESKTOP_PATH")"
